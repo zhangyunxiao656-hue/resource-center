@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>作业接单 - 免费资源中心</title>
+<meta name="description" content="作业接单: 课后作业辅导讲解、代码调试、PPT 制作、论文大纲与润色。先问清要求再报价, ¥30 起。考试、替考、学位论文全文代写不接。">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <h1>免费资源中心</h1>
+    <p class="subtitle">免费云服务器 · 免费 AI · 免费工具 · 实测分享</p>
+    <nav aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/orders.html" class="active">作业接单</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h2>作业接单</h2>
+  <div class="notice">辅导讲解、不是代写交差。先问清要求再报价, 要求不清楚的不接单。提交后请记好订单号, 用订单号查进度。</div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>接的</h3>
+      <p>课后作业辅导讲解、带步骤的解题过程、代码调试加注释、PPT 制作与排版、论文大纲与结构、格式与语言润色、数据整理与图表。</p>
+    </div>
+    <div class="card">
+      <h3>不接的</h3>
+      <p>考试与测验、替考、代上网课、代上课、学位论文全文代写、期刊投稿与发表保证、要学校账号密码的单、包过 / 包拿分保证、要求不清楚的单。</p>
+    </div>
+  </div>
+
+  <form class="forum-form" id="order-form">
+    <h3>下单</h3>
+    <label for="f-subject">科目 *</label>
+    <input id="f-subject" name="subject" type="text" required minlength="2" maxlength="50" placeholder="例如: Python 程序设计、高等数学、大学英语">
+    <label for="f-type">类型 *</label>
+    <select id="f-type" name="type" required>
+      <option value="编程与计算机">编程与计算机</option>
+      <option value="论文与报告">论文与报告</option>
+      <option value="数学与统计建模">数学与统计建模</option>
+      <option value="英语与人文">英语与人文</option>
+      <option value="设计与PPT排版">设计与PPT排版</option>
+      <option value="其他">其他</option>
+    </select>
+    <label for="f-requirements">具体要求 * (至少 20 字, 写清要做什么、做到什么程度)</label>
+    <textarea id="f-requirements" name="requirements" required minlength="20" placeholder="例如: 用 Python 写一个学生成绩管理系统, 实现增删改查和排序, 附运行说明, 截止本周五。"></textarea>
+    <label for="f-deadline">截止时间</label>
+    <input id="f-deadline" name="deadline" type="datetime-local">
+    <label for="f-file">题目 / 要求文件 * (单个文件不超过 20MB; 支持 pdf、doc、docx、xls、xlsx、ppt、pptx、txt、md、zip、rar、7z、png、jpg、jpeg、py、java、c、cpp、js、html、csv)</label>
+    <input id="f-file" name="file" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.zip,.rar,.7z,.png,.jpg,.jpeg,.py,.java,.c,.cpp,.js,.html,.csv">
+    <label for="f-contact">联系方式 * (邮箱或微信号, 用于问清要求与交付)</label>
+    <input id="f-contact" name="contact" type="text" required minlength="5" maxlength="100" placeholder="邮箱或微信号">
+    <label for="f-notes">备注 (选填)</label>
+    <textarea id="f-notes" name="notes" placeholder="其他补充说明"></textarea>
+    <button class="primary" type="submit">提交订单</button>
+    <p class="muted" id="order-result"></p>
+  </form>
+
+  <form class="forum-form" id="query-form">
+    <h3>查订单进度</h3>
+    <label for="q-order-id">订单号</label>
+    <input id="q-order-id" type="text" placeholder="例如: ORD-20261202-1234" required>
+    <button class="primary" type="submit">查询</button>
+    <div id="query-result"></div>
+  </form>
+
+  <div class="card" style="margin-top:16px">
+    <h3>接单说明</h3>
+    <p>先问清要求再报价: 订单提交后先确认要求, 要求清楚了才报价开工, 报价按难度与工作量定, 起价 ¥30 起; 中途加范围重新报价。</p>
+    <p>免费改 3 次: 交付后 3 次以内免费修改, 超出按工作量另算。</p>
+    <p>交付前核验: 代码类先实际跑通再交付; 交付后发现问题按修改流程走。</p>
+    <p>文件只用于本单: 上传的题目与资料只用于完成这单, 不做他用, 不外传。</p>
+    <p>不接的单: 上面“不接的”清单里的, 以及要求不清楚的, 一律不接。</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var orderForm = document.getElementById('order-form');
+  var orderResult = document.getElementById('order-result');
+  orderForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    orderResult.textContent = '提交中……';
+    var fd = new FormData(orderForm);
+    fetch('/api/orders', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (x) {
+        if (x.status === 201) {
+          orderResult.textContent = '下单成功! 订单号: ' + x.body.order_id + ' (状态: ' + x.body.status_label + '), 请记好订单号查进度。';
+          orderForm.reset();
+        } else {
+          orderResult.textContent = '下单失败: ' + (x.body.detail || '请检查表单后重试');
+        }
+      })
+      .catch(function () { orderResult.textContent = '网络错误, 请稍后再试'; });
+  });
+
+  var queryForm = document.getElementById('query-form');
+  var queryResult = document.getElementById('query-result');
+  queryForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var id = document.getElementById('q-order-id').value.trim();
+    if (!id) return;
+    queryResult.textContent = '查询中……';
+    fetch('/api/orders/' + encodeURIComponent(id))
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (x) {
+        if (x.status !== 200) {
+          queryResult.textContent = '查不到该订单: ' + (x.body.detail || '订单号不对');
+          return;
+        }
+        var b = x.body;
+        queryResult.textContent = '';
+        var addLine = function (label, value) {
+          var p = document.createElement('p');
+          var s = document.createElement('strong');
+          s.textContent = label;
+          p.appendChild(s);
+          p.appendChild(document.createTextNode(' ' + value));
+          queryResult.appendChild(p);
+        };
+        addLine('订单号:', b.order_id);
+        addLine('科目:', b.subject + ' (' + b.type + ')');
+        addLine('状态:', b.status_label + '　免费修改剩余: ' + Math.max(0, 3 - b.revision_count) + ' 次');
+        addLine('提交时间:', new Date(b.created_at * 1000).toLocaleString());
+        var ph = document.createElement('p');
+        var ps = document.createElement('strong');
+        ps.textContent = '进度:';
+        ph.appendChild(ps);
+        queryResult.appendChild(ph);
+        var ul = document.createElement('ul');
+        b.events.forEach(function (ev) {
+          var li = document.createElement('li');
+          li.textContent = new Date(ev.created_at * 1000).toLocaleString() + ' — ' + ev.note;
+          ul.appendChild(li);
+        });
+        queryResult.appendChild(ul);
+      })
+      .catch(function () { queryResult.textContent = '网络错误, 请稍后再试'; });
+  });
+})();
+</script>
+</body>
+</html>

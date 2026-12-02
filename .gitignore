@@ -1,0 +1,14 @@
+# Runtime / secrets — never commit
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+order_uploads/
+forum.db
+.env
+.env.*
+!.env.example
+# Local test artifacts
+/tmp/

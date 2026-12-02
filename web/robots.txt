@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: http://129.204.38.174/sitemap.xml

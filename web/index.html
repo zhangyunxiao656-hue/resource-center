@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>免费资源中心 - 免费云服务器 · 免费 AI · 免费工具 · 实测分享</title>
+<meta name="description" content="免费资源中心: 免费云服务器、免费 AI 模型、免费工具与教程, 内容来自站长实测, 免费优先、不绑卡。">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <h1>免费资源中心</h1>
+    <p class="subtitle">免费云服务器 · 免费 AI · 免费工具 · 实测分享</p>
+    <nav aria-label="主导航">
+      <button data-tab="home" class="active">首页</button>
+      <button data-tab="servers">免费云服务器</button>
+      <button data-tab="models">免费AI模型</button>
+      <button data-tab="tools">免费工具</button>
+      <button data-tab="tutorials">教程</button>
+      <button data-tab="forum">论坛</button>
+      <a href="/orders.html">作业接单</a>
+    </nav>
+    <div class="auth-bar" id="auth-bar">
+      <span id="auth-status" class="muted-light">未登录</span>
+      <span id="auth-logged-out">
+        <button class="auth-btn" id="btn-show-login" type="button">登录</button>
+        <button class="auth-btn" id="btn-show-register" type="button">注册</button>
+      </span>
+      <span id="auth-logged-in" hidden>
+        <span id="auth-username"></span>
+        <button class="auth-btn" id="btn-logout" type="button">退出</button>
+      </span>
+      <button class="auth-btn" id="btn-show-admin" type="button">管理后台</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 首页 -->
+  <section id="tab-home" class="tab active">
+    <div class="notice">免费优先、不绑卡。内容来自站长实测, 免费信息会变, 以官网为准; 每条资源都标明更新时间。</div>
+    <h2>站长推荐</h2>
+    <div id="featured" class="grid"><p class="muted">加载中……</p></div>
+    <h2>板块入口</h2>
+    <div class="entry-links">
+      <a href="#" data-goto="servers"><strong>免费云服务器</strong><span>免费 VPS / 容器 / 算力 / Shell, 含名额与审核状态</span></a>
+      <a href="#" data-goto="models"><strong>免费AI模型</strong><span>在用与已下架分组, 只列实测过的免费模型</span></a>
+      <a href="#" data-goto="tools"><strong>免费工具</strong><span>建站、爬取、剪辑、办公等免费工具</span></a>
+      <a href="#" data-goto="tutorials"><strong>教程</strong><span>一步一步的操作指南, 配 B站视频</span></a>
+      <a href="#" data-goto="forum"><strong>论坛</strong><span>新人必看、求助问答、资源分享</span></a>
+      <a href="/orders.html"><strong>作业接单</strong><span>课后作业辅导讲解、代码调试、PPT 制作, ¥30 起</span></a>
+    </div>
+  </section>
+
+  <!-- 免费云服务器 -->
+  <section id="tab-servers" class="tab">
+    <h2>免费云服务器</h2>
+    <div class="toolbar">
+      <input type="search" id="server-search" placeholder="搜索名称 / 规格 / 备注…" aria-label="搜索服务器">
+      <select id="server-category" aria-label="分类筛选"><option value="">全部分类</option></select>
+      <select id="server-status" aria-label="状态筛选">
+        <option value="">全部状态</option>
+        <option>可用</option><option>名额已满</option><option>待审核</option>
+        <option>已停用</option><option>待核实</option>
+      </select>
+    </div>
+    <div id="server-list" class="grid"><p class="muted">加载中……</p></div>
+  </section>
+
+  <!-- 免费AI模型 -->
+  <section id="tab-models" class="tab">
+    <h2>免费AI模型</h2>
+    <div class="toolbar">
+      <input type="search" id="model-search" placeholder="搜索模型 / 厂商 / 备注…" aria-label="搜索模型">
+    </div>
+    <h3>在用</h3>
+    <div id="model-active" class="grid"><p class="muted">加载中……</p></div>
+    <div class="deprecated-zone">
+      <h3>已下架</h3>
+      <p class="muted">以下模型已下架或免费层已结束, 仅作记录, 不要再按旧教程去注册。</p>
+      <div id="model-retired" class="grid"></div>
+    </div>
+  </section>
+
+  <!-- 免费工具 -->
+  <section id="tab-tools" class="tab">
+    <h2>免费工具</h2>
+    <div class="toolbar">
+      <input type="search" id="tool-search" placeholder="搜索工具 / 描述…" aria-label="搜索工具">
+      <select id="tool-category" aria-label="分类筛选"><option value="">全部分类</option></select>
+    </div>
+    <div id="tool-list" class="grid"><p class="muted">加载中……</p></div>
+  </section>
+
+  <!-- 教程 -->
+  <section id="tab-tutorials" class="tab">
+    <h2>教程</h2>
+    <div id="tutorial-list" class="grid"><p class="muted">加载中……</p></div>
+  </section>
+
+  <!-- 论坛 -->
+  <section id="tab-forum" class="tab">
+    <h2>论坛</h2>
+    <!-- 注册 / 登录 / 邮箱验证 -->
+    <div id="auth-forms" class="auth-forms" hidden>
+      <form id="auth-register-form" class="forum-form" hidden>
+        <h3>注册</h3>
+        <label for="reg-username">用户名 (3-20 字, 字母/数字/下划线/中文)</label>
+        <input type="text" id="reg-username" maxlength="20" required>
+        <label for="reg-email">邮箱 (用于验证, 只存服务器, 不公开)</label>
+        <input type="email" id="reg-email" maxlength="100" required>
+        <label for="reg-password">密码 (8-64 位)</label>
+        <input type="password" id="reg-password" minlength="8" maxlength="64" required>
+        <button class="primary" type="submit">注册并发送验证码</button>
+        <p class="error" id="reg-error" hidden></p>
+        <p class="muted" id="reg-note" hidden></p>
+      </form>
+      <form id="auth-verify-form" class="forum-form" hidden>
+        <h3>邮箱验证</h3>
+        <label for="verify-email">邮箱</label>
+        <input type="email" id="verify-email" maxlength="100" required>
+        <label for="verify-code">验证码 (6 位, 15 分钟有效)</label>
+        <input type="text" id="verify-code" maxlength="6" inputmode="numeric" required>
+        <button class="primary" type="submit">验证</button>
+        <p class="error" id="verify-error" hidden></p>
+      </form>
+      <form id="auth-login-form" class="forum-form" hidden>
+        <h3>登录</h3>
+        <label for="login-username">用户名</label>
+        <input type="text" id="login-username" maxlength="20" required>
+        <label for="login-password">密码</label>
+        <input type="password" id="login-password" maxlength="64" required>
+        <button class="primary" type="submit">登录</button>
+        <p class="error" id="login-error" hidden></p>
+      </form>
+    </div>
+    <div class="toolbar">
+      <select id="forum-category" aria-label="论坛分类筛选">
+        <option value="">全部分类</option>
+        <option>新人必看</option><option>免费云服务器</option><option>免费AI</option>
+        <option>免费工具</option><option>资源分享</option><option>求助问答</option>
+      </select>
+      <button class="ghost" id="forum-back" type="button" hidden>← 返回列表</button>
+    </div>
+    <div id="forum-list"></div>
+    <div id="forum-detail" hidden></div>
+    <form id="forum-new-form" class="forum-form">
+      <h3>发新帖</h3>
+      <p class="muted" id="new-login-hint" hidden>登录后才能发帖, 请先在上方登录或注册。</p>
+      <label for="new-category">分类</label>
+      <select id="new-category">
+        <option>新人必看</option><option>免费云服务器</option><option>免费AI</option>
+        <option>免费工具</option><option>资源分享</option><option>求助问答</option>
+      </select>
+      <label for="new-title">标题 (3-80 字)</label>
+      <input type="text" id="new-title" maxlength="80" required>
+      <label for="new-content">内容 (1-5000 字)</label>
+      <textarea id="new-content" maxlength="5000" required></textarea>
+      <p class="muted">同一 IP 10 分钟内最多发 5 次 (发帖+回帖合计)。请勿发广告、密码、密钥。发帖会记录账号与 IP, 用于处理违规内容。</p>
+      <button class="primary" type="submit">发布</button>
+      <p class="error" id="new-error" hidden></p>
+    </form>
+    <form id="forum-reply-form" class="forum-form" hidden>
+      <h3>回帖</h3>
+      <p class="muted" id="reply-login-hint" hidden>登录后才能回帖, 请先在上方登录或注册。</p>
+      <label for="reply-content">内容 (1-5000 字)</label>
+      <textarea id="reply-content" maxlength="5000" required></textarea>
+      <button class="primary" type="submit">回复</button>
+      <p class="error" id="reply-error" hidden></p>
+    </form>
+
+    <!-- 管理后台 (须管理员 token, token 只存浏览器会话, 不进服务器日志以外的任何地方) -->
+    <div id="admin-panel" class="admin-panel" hidden>
+      <h3>管理后台</h3>
+      <p class="muted">管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。</p>
+      <div class="toolbar">
+        <input type="password" id="admin-token" placeholder="管理员 token" aria-label="管理员 token">
+        <button class="ghost" id="admin-enter" type="button">进入管理</button>
+        <button class="ghost" id="admin-exit" type="button">退出管理</button>
+      </div>
+      <p class="error" id="admin-error" hidden></p>
+      <div id="admin-body" hidden>
+        <h4>查用户</h4>
+        <div class="toolbar">
+          <input type="search" id="admin-user-search" placeholder="用户名 / 邮箱 / IP…" aria-label="查用户">
+          <button class="ghost" id="admin-user-search-btn" type="button">搜索</button>
+        </div>
+        <div id="admin-users"></div>
+        <h4>按 IP 追查</h4>
+        <div class="toolbar">
+          <input type="search" id="admin-ip" placeholder="输入 IP…" aria-label="按 IP 追查">
+          <button class="ghost" id="admin-ip-btn" type="button">查询</button>
+        </div>
+        <div id="admin-ip-result"></div>
+        <h4>AI 爬虫日志 (最近 100 条)</h4>
+        <div class="toolbar"><button class="ghost" id="admin-crawler-btn" type="button">刷新爬虫日志</button></div>
+        <div id="admin-crawlers"></div>
+        <h4>访问日志 (最近 100 条)</h4>
+        <div class="toolbar">
+          <input type="search" id="admin-log-ip" placeholder="按 IP 筛选 (可空)…" aria-label="按 IP 筛选访问日志">
+          <button class="ghost" id="admin-log-btn" type="button">刷新访问日志</button>
+        </div>
+        <div id="admin-logs"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <p>内容来自站长实测; 免费信息会变, 以官网为准; 每条资源都标明更新时间。</p>
+    <p>迁移说明: 整个站点是静态文件 + 一个 SQLite 文件, 拷走 web/、data/、forum.db 就能换机器接着跑, 详见 README.md。</p>
+  </div>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

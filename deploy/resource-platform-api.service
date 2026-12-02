@@ -1,0 +1,23 @@
+# 免费资源中心 - 论坛后端 systemd 单元模板
+# deploy.sh 会把 __APP_ROOT__ 替换为实际部署目录, __APP_USER__ 替换为运行用户
+# 注意: WorkingDirectory 必须是包根 (__APP_ROOT__), 不能是 __APP_ROOT__/api,
+# 否则 uvicorn 找不到 api.main 这个包 (api/ 下没有 __init__.py, 靠包根在 sys.path 上导入)。
+# RP_ADMIN_TOKEN 不写在这里: 部署后如需开启删除接口, 用
+#   sudo systemctl edit resource-platform-api
+# 加 Environment="RP_ADMIN_TOKEN=..." (值由管理员自己定, 不要进代码仓库)
+[Unit]
+Description=Free Resource Center Forum API
+After=network.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_ROOT__
+Environment="RP_DB=__APP_ROOT__/data/forum.db"
+ExecStart=__APP_ROOT__/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
