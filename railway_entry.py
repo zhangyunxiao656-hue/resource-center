@@ -16,6 +16,11 @@ from fastapi.staticfiles import StaticFiles
 from api.main import app
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+if DATA_DIR.is_dir():
+    # /data/*.json (servers.json, models.json, tools.json, tutorials.json)
+    # live in the top-level data/ dir, not web/data/ — mount them at /data/.
+    app.mount("/data", StaticFiles(directory=str(DATA_DIR)), name="data")
 if WEB_DIR.is_dir():
     # Serve index.html at / and all static assets; /api/* routes take precedence
     # because they are registered on the app before this mount.
