@@ -2,6 +2,11 @@
    数据: /data/*.json (静态 JSON, 部署时由 data/ 提供)
    论坛: /api/threads (FastAPI 后端)
    安全: 用户内容一律用 textContent / createElement 渲染, 绝不用 innerHTML 插用户内容.
+   改动(2026-12-02, 统一规划 v2 + 管理入口隐藏):
+   - 管理后台的整块前端逻辑(查用户、按 IP 追查、爬虫日志、访问日志、token 进入/退出)
+     已从本文件移出, 改成独立的管理页模板自带脚本(文件名与路径由小黑定); 公开页面不再有任何管理入口。
+     管理接口本身在后端保留, 只藏入口、不删功能。不要把管理页路径写进本文件。
+   - 其余逻辑(tab 切换、搜索筛选、登录注册、发帖回帖、查订单)一字未改。
 */
 (function () {
   'use strict';
@@ -65,20 +70,6 @@
   function apiFetch(url, opts) {
     opts = opts || {};
     opts.headers = authHeaders(opts.headers);
-    return fetch(url, opts).then(function (r) {
-      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) {
-        throw new Error(j.detail || ('HTTP ' + r.status));
-      });
-      return r.json();
-    });
-  }
-  function getAdminToken() { try { return sessionStorage.getItem('rp_admin_token') || ''; } catch (e) { return ''; } }
-  function adminHeaders() {
-    return { 'Content-Type': 'application/json', 'X-Admin-Token': getAdminToken() };
-  }
-  function apiAdmin(url, opts) {
-    opts = opts || {};
-    opts.headers = adminHeaders();
     return fetch(url, opts).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) {
         throw new Error(j.detail || ('HTTP ' + r.status));
@@ -380,11 +371,8 @@
   }
   document.getElementById('btn-show-login').addEventListener('click', function () { showAuth('auth-login-form'); });
   document.getElementById('btn-show-register').addEventListener('click', function () { showAuth('auth-register-form'); });
-  document.getElementById('btn-show-admin').addEventListener('click', function () {
-    showTab('forum');
-    document.getElementById('admin-panel').hidden = false;
-    document.getElementById('admin-panel').scrollIntoView();
-  });
+  /* 改动(2026-12-02, 管理入口隐藏): 原来的 btn-show-admin 处理函数已删掉,
+     公开页面不再有任何入口能打开管理后台。管理走独立的管理页模板(文件名与路径由小黑定)。 */
   document.getElementById('btn-logout').addEventListener('click', function () {
     var t = getToken();
     if (t) fetch('/api/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t } }).catch(function () {});
@@ -441,109 +429,10 @@
     }).catch(function (err) { showFormError('login-error', '登录失败: ' + err.message); });
   });
 
-  /* ---------- 管理后台 ---------- */
-  function renderKV(box, obj) {
-    box.textContent = '';
-    var tbl = el('table', 'admin-table');
-    Object.keys(obj).forEach(function (k) {
-      var tr = document.createElement('tr');
-      tr.appendChild(el('td', null, k));
-      var v = obj[k];
-      tr.appendChild(el('td', null, v === null || v === undefined ? '' : String(v)));
-      tbl.appendChild(tr);
-    });
-    box.appendChild(tbl);
-  }
-  function renderUsers(users) {
-    var box = document.getElementById('admin-users');
-    box.textContent = '';
-    if (!users.length) { emptyMsg(box, '没有符合条件的用户。'); return; }
-    users.forEach(function (u) {
-      var card = el('div', 'card admin-user');
-      card.appendChild(el('h3', null, u.username + (u.is_banned ? ' [已封禁]' : '') + (u.is_verified ? '' : ' [未验证]')));
-      renderKV(card, {
-        id: u.id, 邮箱: u.email, 注册IP: (u.register_ip || '') + (u.register_xff ? ' (XFF ' + u.register_xff + ')' : ''),
-        最近登录IP: (u.last_login_ip || '') + (u.last_login_xff ? ' (XFF ' + u.last_login_xff + ')' : ''),
-        发帖: u.thread_count + ' / 回帖: ' + u.reply_count,
-        注册时间: fmtTime(u.created_at)
-      });
-      var bar = el('div', 'toolbar');
-      var bBan = el('button', 'ghost', u.is_banned ? '解封' : '封禁');
-      bBan.addEventListener('click', function () {
-        apiAdmin('/api/admin/users/' + u.id + (u.is_banned ? '/unban' : '/ban'), { method: 'POST' })
-          .then(function () { loadAdminUsers(); })
-          .catch(function (err) { showFormError('admin-error', err.message); });
-      });
-      bar.appendChild(bBan);
-      if (!u.is_verified) {
-        var bVer = el('button', 'ghost', '管理员核验邮箱');
-        bVer.addEventListener('click', function () {
-          apiAdmin('/api/admin/users/' + u.id + '/verify', { method: 'POST' })
-            .then(function () { loadAdminUsers(); })
-            .catch(function (err) { showFormError('admin-error', err.message); });
-        });
-        bar.appendChild(bVer);
-      }
-      var bDetail = el('button', 'ghost', '详情 (登录记录/发帖)');
-      bDetail.addEventListener('click', function () {
-        apiAdmin('/api/admin/users/' + u.id).then(function (d) {
-          var pre = el('pre', 'admin-pre', JSON.stringify(d, null, 2));
-          card.appendChild(pre);
-        }).catch(function (err) { showFormError('admin-error', err.message); });
-      });
-      bar.appendChild(bDetail);
-      card.appendChild(bar);
-      box.appendChild(card);
-    });
-  }
-  function loadAdminUsers() {
-    hideFormError('admin-error');
-    var q = document.getElementById('admin-user-search').value.trim();
-    apiAdmin('/api/admin/users' + (q ? '?search=' + encodeURIComponent(q) : ''))
-      .then(renderUsers)
-      .catch(function (err) { showFormError('admin-error', '管理接口失败: ' + err.message); });
-  }
-  document.getElementById('admin-enter').addEventListener('click', function () {
-    try { sessionStorage.setItem('rp_admin_token', document.getElementById('admin-token').value); } catch (e) {}
-    document.getElementById('admin-body').hidden = false;
-    loadAdminUsers();
-  });
-  document.getElementById('admin-exit').addEventListener('click', function () {
-    try { sessionStorage.removeItem('rp_admin_token'); } catch (e) {}
-    document.getElementById('admin-token').value = '';
-    document.getElementById('admin-body').hidden = true;
-    document.getElementById('admin-panel').hidden = true;
-  });
-  document.getElementById('admin-user-search-btn').addEventListener('click', loadAdminUsers);
-  document.getElementById('admin-ip-btn').addEventListener('click', function () {
-    hideFormError('admin-error');
-    var ip = document.getElementById('admin-ip').value.trim();
-    if (!ip) { showFormError('admin-error', '请先输入 IP。'); return; }
-    apiAdmin('/api/admin/by-ip?ip=' + encodeURIComponent(ip)).then(function (d) {
-      var box = document.getElementById('admin-ip-result');
-      box.textContent = '';
-      box.appendChild(el('pre', 'admin-pre', JSON.stringify(d, null, 2)));
-    }).catch(function (err) { showFormError('admin-error', err.message); });
-  });
-  document.getElementById('admin-crawler-btn').addEventListener('click', function () {
-    hideFormError('admin-error');
-    apiAdmin('/api/admin/crawler-logs?limit=100').then(function (rows) {
-      var box = document.getElementById('admin-crawlers');
-      box.textContent = '';
-      if (!rows.length) { emptyMsg(box, '暂无 AI 爬虫访问记录。'); return; }
-      box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
-    }).catch(function (err) { showFormError('admin-error', err.message); });
-  });
-  document.getElementById('admin-log-btn').addEventListener('click', function () {
-    hideFormError('admin-error');
-    var ip = document.getElementById('admin-log-ip').value.trim();
-    apiAdmin('/api/admin/access-logs?limit=100' + (ip ? '&ip=' + encodeURIComponent(ip) : '')).then(function (rows) {
-      var box = document.getElementById('admin-logs');
-      box.textContent = '';
-      if (!rows.length) { emptyMsg(box, '暂无访问记录。'); return; }
-      box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
-    }).catch(function (err) { showFormError('admin-error', err.message); });
-  });
+  /* 改动(2026-12-02, 管理入口隐藏): 原来这里的整块"管理后台"逻辑
+     (renderKV/renderUsers/loadAdminUsers, 查用户、按 IP 追查、爬虫日志、访问日志、
+     admin-enter/admin-exit 及各按钮处理)已整块移出本文件, 放进独立的管理页模板自带脚本里(文件名与路径由小黑定)。
+     公开页面不再引用任何管理接口; 管理接口本身在后端保留, 只藏入口、不删功能。 */
 
   /* ---------- 启动加载 ---------- */
   document.getElementById('server-search').addEventListener('input', renderServers);

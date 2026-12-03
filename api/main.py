@@ -62,18 +62,56 @@ CODE_MAX_ATTEMPTS = 5
 SESSION_TTL = 7 * 24 * 3600  # 会话 7 天
 
 # ---------- 作业接单 (公开下单, 无需登录; 接单方在后台人工处理) ----------
-ORDER_TYPES = ["编程与计算机", "论文与报告", "数学与统计建模", "英语与人文",
-               "设计与PPT排版", "其他"]
-ORDER_STATUSES = ["pending_clarify", "clarified", "in_progress", "in_review",
-                  "delivered", "revising", "done", "rejected"]
+# 类型与改版 orders.html 前端下拉框一致 (2026-12-03 定稿 9 类); 改前端类型必须同步改这里,
+# 否则提交会被后端以"类型不合法"打回。
+ORDER_TYPES = ["理工", "计算机", "经管", "医学", "法学", "文科", "设计", "论文", "其他"]
+# 作业类型 (2026-12-03 按全网需求调研新增): 与科目类型分开, 下单时两个都要选, 与改版 orders.html 前端下拉框同步。
+# 覆盖调研里需求最大的服务类目; 毕设全套代写用户 2026-12-03 17:41 定可以接, 条件: 写清免责声明与内容效益问题, 不保证提交后没问题
+# (法律风险提示: 《科学技术进步法》第104条第3款禁买卖代写论文, 免责声明须写明仅供学习参考、不保证查重/答辩/成绩); 网课代修已在不接清单里, 不列。
+ORDER_SERVICE_TYPES = ["课程作业", "课程设计", "数据分析", "MATLAB 仿真", "数学建模",
+                       "单片机/嵌入式", "机器学习/深度学习", "实验报告", "文献综述/开题报告",
+                       "查重/降重/润色", "PPT/视频", "金融/商科建模", "毕设辅导",
+                       "毕设全套代写", "普通论文写作与撰写", "留学生作业", "其他"]
+# 服务档位 (2026-12-03 用户定低中高端): 经济版 ×1.0、标准版 ×1.5 (主推)、尊享版 ×2.0;
+# 档位最低价随档位系数走 (经济版 ¥30/普通论文 ¥15、标准版 ¥45/¥23、尊享版 ¥60/¥30);
+# 免费修改次数: 经济版 1 次、标准版 3 次、尊享版 5 次 (与 orders.html 档位说明同步)。
+ORDER_TIERS = ["经济版", "标准版", "尊享版"]
+TIER_MULTIPLIER = {"经济版": 1.0, "标准版": 1.5, "尊享版": 2.0}
+# 接单不接的关键词: 与改版 orders.html 前端 BLOCKED_WORDS 一致, 后端也要拦,
+# 防止直接调 /api/orders 接口绕过前端拦截。
+ORDER_BLOCKED_WORDS = ["考试", "测试", "测验", "替考", "代考", "包过", "包满分",
+                       "代上网课", "代上课", "学校账号", "期刊发表保证"]
+ORDER_STATUSES = ["pending_clarify", "clarified", "quoted", "deposit_pending",
+                  "deposit_paid", "in_progress", "sample_ready", "balance_paid",
+                  "in_review", "delivered", "revising", "done", "rejected"]
 ORDER_STATUS_LABEL = {"pending_clarify": "待问清要求", "clarified": "要求已确认",
-                      "in_progress": "制作中", "in_review": "待交付核验",
-                      "delivered": "已交付", "revising": "修改中",
-                      "done": "已完成", "rejected": "不接"}
+                      "quoted": "已报价", "deposit_pending": "待付定金",
+                      "deposit_paid": "已付定金", "in_progress": "制作中",
+                      "sample_ready": "小样已出/待付尾款", "balance_paid": "已付尾款",
+                      "in_review": "待交付核验", "delivered": "已交付",
+                      "revising": "修改中", "done": "已完成", "rejected": "不接"}
+# 订单反馈 (2026-12-03 整改: 客服/售后/反馈): 客户凭订单号提交问题与反馈,
+# 只进管理后台, 不公开。状态: open 待处理 / handling 处理中 / resolved 已解决。
+ORDER_FEEDBACK_CATEGORIES = ["质量问题", "交付问题", "修改要求", "投诉", "建议", "其他"]
+ORDER_FEEDBACK_STATUSES = ["open", "handling", "resolved"]
+ORDER_FEEDBACK_LABEL = {"open": "待处理", "handling": "处理中", "resolved": "已解决"}
 ORDER_FILE_EXTS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
                     ".txt", ".md", ".zip", ".rar", ".7z", ".png", ".jpg", ".jpeg",
-                    ".py", ".java", ".c", ".cpp", ".js", ".html", ".csv"}
-ORDER_MAX_FILE_BYTES = 20 * 1024 * 1024  # 单个文件 20MB (nginx 侧 /api/orders 另放 25m)
+                    ".py", ".java", ".c", ".cpp", ".js", ".html", ".csv",
+                    # 2026-12-03 扩充 (用户定: 增加上传范围): 代码/数据/工程类
+                    ".ipynb", ".css", ".php", ".go", ".rs", ".sql", ".r", ".m",
+                    ".sh", ".ts", ".tsx", ".vue", ".kt", ".swift", ".scala",
+                    ".json", ".xml", ".yaml", ".yml",
+                    # CAD / 工程制图
+                    ".dwg", ".dxf", ".stp", ".step", ".iges", ".igs",
+                    # 数据分析 / 数学
+                    ".mat", ".slx", ".sav", ".dta", ".tex", ".bib",
+                    # 图片 / 媒体
+                    ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff",
+                    ".mp4", ".mov", ".mp3", ".wav",
+                    # 文档 / 压缩
+                    ".rtf", ".odt", ".ods", ".odp", ".tar", ".gz", ".psd", ".ai"}
+ORDER_MAX_FILE_BYTES = 50 * 1024 * 1024  # 单个文件 50MB (nginx 侧 /api/orders 另放 60m)
 ORDER_UPLOAD_DIR = Path(DB_PATH).parent / "order_uploads"
 ORDER_LIMIT_WINDOW = 3600  # 同一 IP 1 小时最多下 3 单
 ORDER_LIMIT_MAX = 3
@@ -85,6 +123,7 @@ _rate: dict[str, deque] = defaultdict(deque)
 _login_rate: dict[str, deque] = defaultdict(deque)
 _register_rate: dict[str, deque] = defaultdict(deque)
 _order_rate: dict[str, deque] = defaultdict(deque)
+_feedback_rate: dict[str, deque] = defaultdict(deque)
 
 # 常见 AI 爬虫 UA 特征 (小写子串匹配, 用于单独标记; 命中不拦截, 只留痕)
 AI_CRAWLERS = [
@@ -197,9 +236,20 @@ def init_db():
                 id TEXT PRIMARY KEY,
                 subject TEXT NOT NULL,
                 type TEXT NOT NULL,
+                service_type TEXT NOT NULL DEFAULT '课程作业',
+                tier TEXT NOT NULL DEFAULT '标准版',
+                software_version TEXT NOT NULL DEFAULT '',
                 requirements TEXT NOT NULL,
                 deadline TEXT,
                 contact TEXT NOT NULL,
+                school TEXT NOT NULL DEFAULT '',
+                total_amount INTEGER NOT NULL DEFAULT 0,
+                deposit_amount INTEGER NOT NULL DEFAULT 0,
+                balance_amount INTEGER NOT NULL DEFAULT 0,
+                deposit_paid_at INTEGER NOT NULL DEFAULT 0,
+                final_paid_at INTEGER NOT NULL DEFAULT 0,
+                sample_delivered_at INTEGER NOT NULL DEFAULT 0,
+                collision_note TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending_clarify',
                 revision_count INTEGER NOT NULL DEFAULT 0,
@@ -224,6 +274,17 @@ def init_db():
                 note TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS order_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                category TEXT NOT NULL,
+                content TEXT NOT NULL,
+                contact TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'open',
+                response TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS idx_threads_created ON threads(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_replies_thread ON replies(thread_id, created_at ASC);
             CREATE INDEX IF NOT EXISTS idx_access_created ON access_logs(created_at DESC);
@@ -236,6 +297,21 @@ def init_db():
             _add_column(conn, table, "author_user_id INTEGER")
             _add_column(conn, table, "author_ip TEXT")
             _add_column(conn, table, "author_xff TEXT")
+        # 老库升级: 订单表补作业类型与软件版本列 (2026-12-03 需求调研新增)
+        _add_column(conn, "orders", "service_type TEXT NOT NULL DEFAULT '课程作业'")
+        _add_column(conn, "orders", "software_version TEXT NOT NULL DEFAULT ''")
+        # 老库升级: 订单表补服务档位列 (2026-12-03 低中高端: 经济/标准/尊享)
+        _add_column(conn, "orders", "tier TEXT NOT NULL DEFAULT '标准版'")
+        # 老库升级: 订单表补学校/金额/防撞列 (2026-12-03 整改: 付款状态断链、定金比例、
+        # 同校同题防撞、一单一卖; 金额单位为分)
+        _add_column(conn, "orders", "school TEXT NOT NULL DEFAULT ''")
+        _add_column(conn, "orders", "total_amount INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "deposit_amount INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "balance_amount INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "deposit_paid_at INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "final_paid_at INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "sample_delivered_at INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "collision_note TEXT NOT NULL DEFAULT ''")
         conn.commit()
         count = conn.execute("SELECT COUNT(*) FROM threads").fetchone()[0]
         if count == 0:
@@ -549,6 +625,23 @@ def health():
     return {"ok": True}
 
 
+# ---------- 小黑总控小程序实时快照 ----------
+# 小程序 utils/api.js 每 60 秒拉一次; 数据文件 api/miniapp_snapshot.json,
+# 更新快照只需替换该文件, 不用改代码重启 (接口每次请求都重读文件)。
+SNAPSHOT_PATH = Path(__file__).resolve().parent / "miniapp_snapshot.json"
+
+
+@app.get("/api/miniapp/snapshot")
+def miniapp_snapshot():
+    try:
+        with open(SNAPSHOT_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="snapshot not available")
+    data["source"] = "实时"
+    return data
+
+
 # ---------- 注册 / 登录 ----------
 @app.post("/api/auth/register", status_code=201)
 def register(payload: RegisterIn, request: Request):
@@ -823,6 +916,10 @@ async def create_order(
     request: Request,
     subject: str = Form(...),
     type: str = Form(...),
+    service_type: str = Form(default="课程作业"),
+    tier: str = Form(default="标准版"),
+    software_version: str = Form(default=""),
+    school: str = Form(default=""),
     requirements: str = Form(...),
     deadline: str = Form(default=""),
     contact: str = Form(...),
@@ -833,6 +930,10 @@ async def create_order(
     if not _hit_limit(_order_rate, remote, ORDER_LIMIT_WINDOW, ORDER_LIMIT_MAX):
         raise HTTPException(status_code=429, detail="下单太频繁, 请 1 小时后再试")
     subject = (subject or "").strip()
+    service_type = (service_type or "课程作业").strip()
+    tier = (tier or "标准版").strip()
+    software_version = (software_version or "").strip()[:100]
+    school = (school or "").strip()[:50]
     requirements = (requirements or "").strip()
     contact = (contact or "").strip()
     notes = (notes or "").strip()
@@ -841,6 +942,15 @@ async def create_order(
         raise HTTPException(status_code=400, detail="科目需 2-50 字")
     if type not in ORDER_TYPES:
         raise HTTPException(status_code=400, detail="类型不合法")
+    if service_type not in ORDER_SERVICE_TYPES:
+        raise HTTPException(status_code=400, detail="作业类型不合法")
+    if tier not in ORDER_TIERS:
+        raise HTTPException(status_code=400, detail="服务档位不合法")
+    # 接单关键词拦截 (与前端 orders.html 一致, 查科目 + 具体要求): 命中即不接。
+    _order_text = subject + "\n" + requirements
+    for _w in ORDER_BLOCKED_WORDS:
+        if _w in _order_text:
+            raise HTTPException(status_code=400, detail="这类订单不接")
     if len(requirements) < 20:
         raise HTTPException(status_code=400, detail="具体要求请写够 20 字以上, 写清要做什么、做到什么程度")
     if requirements in ORDER_VAGUE_PHRASES:
@@ -852,36 +962,67 @@ async def create_order(
             raise HTTPException(status_code=400, detail="截止时间格式不对")
     if not (5 <= len(contact) <= 100):
         raise HTTPException(status_code=400, detail="联系方式需 5-100 字")
+    # 联系方式格式校验: 手机号 / 邮箱 / 微信号 / QQ 号, 四种之一才收。
+    _contact_ok = (
+        re.fullmatch(r"1\d{10}", contact)
+        or re.fullmatch(r"[\w.\-]+@[\w.\-]+\.\w+", contact)
+        or re.fullmatch(r"[a-zA-Z][\w\-]{5,19}", contact)
+        or re.fullmatch(r"[1-9]\d{4,11}", contact)
+    )
+    if not _contact_ok:
+        raise HTTPException(status_code=400, detail="联系方式格式不对, 请填手机号、微信号、QQ 号或邮箱")
     check_forbidden(requirements + "\n" + notes)
-    if file is None or not file.filename:
-        raise HTTPException(status_code=400, detail="请上传题目/要求文件")
-    ext = Path(file.filename).suffix.lower()
-    if ext not in ORDER_FILE_EXTS:
-        raise HTTPException(status_code=400, detail=f"不支持的文件类型 {ext}")
-    content = await file.read()
-    if len(content) == 0:
-        raise HTTPException(status_code=400, detail="上传的文件是空的")
-    if len(content) > ORDER_MAX_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="单个文件不能超过 20MB")
+    # 文件改为选填 (2026-12-03 整改): 没文件可传的单 (纯文字要求) 也能下,
+    # 要求已强制 20 字以上; 有文件才校验类型与大小。
+    content = b""
+    ext = ""
+    if file is not None and file.filename:
+        ext = Path(file.filename).suffix.lower()
+        if ext not in ORDER_FILE_EXTS:
+            raise HTTPException(status_code=400, detail=f"不支持的文件类型 {ext}")
+        content = await file.read()
+        if len(content) == 0:
+            raise HTTPException(status_code=400, detail="上传的文件是空的")
+        if len(content) > ORDER_MAX_FILE_BYTES:
+            raise HTTPException(status_code=400, detail="单个文件不能超过 50MB")
     now = int(time.time())
     ORDER_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     conn = get_conn()
     try:
         oid = _new_order_id(conn)
-        safe_name = f"{oid}_1{ext}"
-        (ORDER_UPLOAD_DIR / safe_name).write_bytes(content)
+        # 同校同题防撞 (2026-12-03 用户定): 同一所学校 + 同作业类型 + 同科目,
+        # 已有未拒单时记 collision_note, 只进管理后台, 不向客户暴露对方订单。
+        # 处理原则: 一单一卖, 第二单重新做、做得不一样, 绝不把同一份成品卖两次。
+        collision_note = ""
+        if school:
+            _dup = conn.execute(
+                "SELECT id FROM orders WHERE school = ? AND service_type = ?"
+                " AND subject = ? AND status != 'rejected' ORDER BY created_at DESC LIMIT 1",
+                (school, service_type, subject),
+            ).fetchone()
+            if _dup is not None:
+                collision_note = (
+                    f"同校同题提醒: 已有订单 {_dup['id']} ({school}/{service_type}/{subject}),"
+                    " 本单须重新做、做得不一样, 同一份成品绝不卖两次。"
+                )
+        if content:
+            safe_name = f"{oid}_1{ext}"
+            (ORDER_UPLOAD_DIR / safe_name).write_bytes(content)
         conn.execute(
-            "INSERT INTO orders (id, subject, type, requirements, deadline, contact,"
+            "INSERT INTO orders (id, subject, type, service_type, tier, software_version,"
+            " school, total_amount, deposit_amount, balance_amount, collision_note,"
+            " requirements, deadline, contact,"
             " notes, status, revision_count, price_note, ip, xff, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?)",
-            (oid, subject, type, requirements, deadline, contact, notes,
-             remote, xff, now, now),
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?)",
+            (oid, subject, type, service_type, tier, software_version, school, collision_note,
+             requirements, deadline, contact, notes, remote, xff, now, now),
         )
-        conn.execute(
-            "INSERT INTO order_files (order_id, stored_name, original_name, size, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (oid, safe_name, Path(file.filename).name[:100], len(content), now),
-        )
+        if content:
+            conn.execute(
+                "INSERT INTO order_files (order_id, stored_name, original_name, size, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (oid, safe_name, Path(file.filename).name[:100], len(content), now),
+            )
         conn.execute(
             "INSERT INTO order_events (order_id, status, note, created_at)"
             " VALUES (?, 'pending_clarify', '订单已提交, 待问清要求', ?)",
@@ -914,9 +1055,19 @@ def get_order(order_id: str):
         ).fetchall()
         return {
             "order_id": row["id"], "subject": row["subject"], "type": row["type"],
+            "service_type": row["service_type"] if "service_type" in row.keys() else "课程作业",
+            "tier": row["tier"] if "tier" in row.keys() else "标准版",
+            "software_version": row["software_version"] if "software_version" in row.keys() else "",
             "requirements": row["requirements"], "deadline": row["deadline"],
             "notes": row["notes"], "status": row["status"],
             "status_label": ORDER_STATUS_LABEL.get(row["status"], row["status"]),
+            "school": row["school"] if "school" in row.keys() else "",
+            "total_amount": row["total_amount"] if "total_amount" in row.keys() else 0,
+            "deposit_amount": row["deposit_amount"] if "deposit_amount" in row.keys() else 0,
+            "balance_amount": row["balance_amount"] if "balance_amount" in row.keys() else 0,
+            "deposit_paid_at": row["deposit_paid_at"] if "deposit_paid_at" in row.keys() else 0,
+            "final_paid_at": row["final_paid_at"] if "final_paid_at" in row.keys() else 0,
+            "sample_delivered_at": row["sample_delivered_at"] if "sample_delivered_at" in row.keys() else 0,
             "revision_count": row["revision_count"],
             "price_note": row["price_note"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
@@ -925,6 +1076,43 @@ def get_order(order_id: str):
             "events": [{"status": e["status"], "note": e["note"],
                         "created_at": e["created_at"]} for e in events],
         }
+    finally:
+        conn.close()
+
+
+@app.post("/api/orders/{order_id}/feedback", status_code=201)
+async def submit_feedback(order_id: str, request: Request):
+    """客户反馈 (客服/售后入口): 凭订单号提交问题与反馈, 只进管理后台, 不公开.
+    同一 IP 1 小时最多 5 条; 内容 10-1000 字; 类别须在清单内。"""
+    remote, xff = client_ips(request)
+    if not _hit_limit(_feedback_rate, remote, 3600, 5):
+        raise HTTPException(status_code=429, detail="反馈太频繁, 请 1 小时后再试")
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="请求体需为 JSON")
+    category = (body.get("category") or "").strip()
+    content = (body.get("content") or "").strip()
+    contact = (body.get("contact") or "").strip()[:100]
+    if category not in ORDER_FEEDBACK_CATEGORIES:
+        raise HTTPException(status_code=400, detail="反馈类别不合法")
+    if not (10 <= len(content) <= 1000):
+        raise HTTPException(status_code=400, detail="反馈内容需 10-1000 字, 写清遇到的问题")
+    check_forbidden(content)
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="订单不存在, 请核对订单号")
+        cur = conn.execute(
+            "INSERT INTO order_feedback (order_id, category, content, contact,"
+            " status, response, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', '', ?, ?)",
+            (order_id, category, content, contact, now, now),
+        )
+        conn.commit()
+        return {"feedback_id": cur.lastrowid, "order_id": order_id,
+                "status": "open", "status_label": "待处理", "created_at": now}
     finally:
         conn.close()
 
@@ -968,6 +1156,168 @@ def admin_users(search: str | None = None, limit: int = 50,
             d["reply_count"] = r["reply_count"]
             out.append(d)
         return out
+    finally:
+        conn.close()
+
+
+@app.get("/api/admin/orders")
+def admin_orders(status: str | None = None, since: int | None = None, limit: int = 50,
+                 x_admin_token: str | None = Header(default=None)):
+    """管理后台订单列表 (新单巡查用): 按创建时间倒序; status 过滤状态, since 只返回 created_at 大于该时间戳的单."""
+    require_admin(x_admin_token)
+    limit = max(1, min(limit, 200))
+    conn = get_conn()
+    try:
+        q = "SELECT id, subject, type, service_type, tier, software_version, school, total_amount, deposit_amount, balance_amount, deposit_paid_at, final_paid_at, sample_delivered_at, collision_note, requirements, deadline, contact, notes, status, revision_count, price_note, created_at, updated_at FROM orders"
+        conds = []
+        args: list = []
+        if status:
+            conds.append("status = ?")
+            args.append(status)
+        if since:
+            conds.append("created_at > ?")
+            args.append(since)
+        if conds:
+            q += " WHERE " + " AND ".join(conds)
+        q += " ORDER BY created_at DESC LIMIT ?"
+        args.append(limit)
+        rows = conn.execute(q, args).fetchall()
+        return [{"order_id": r["id"], "subject": r["subject"], "type": r["type"],
+                 "service_type": r["service_type"] if "service_type" in r.keys() else "课程作业",
+                 "tier": r["tier"] if "tier" in r.keys() else "标准版",
+                 "software_version": r["software_version"] if "software_version" in r.keys() else "",
+                 "school": r["school"] if "school" in r.keys() else "",
+                 "total_amount": r["total_amount"] if "total_amount" in r.keys() else 0,
+                 "deposit_amount": r["deposit_amount"] if "deposit_amount" in r.keys() else 0,
+                 "balance_amount": r["balance_amount"] if "balance_amount" in r.keys() else 0,
+                 "deposit_paid_at": r["deposit_paid_at"] if "deposit_paid_at" in r.keys() else 0,
+                 "final_paid_at": r["final_paid_at"] if "final_paid_at" in r.keys() else 0,
+                 "sample_delivered_at": r["sample_delivered_at"] if "sample_delivered_at" in r.keys() else 0,
+                 "collision_note": r["collision_note"] if "collision_note" in r.keys() else "",
+                 "requirements": r["requirements"], "deadline": r["deadline"],
+                 "contact": r["contact"], "notes": r["notes"], "status": r["status"],
+                 "status_label": ORDER_STATUS_LABEL.get(r["status"], r["status"]),
+                 "revision_count": r["revision_count"], "price_note": r["price_note"],
+                 "created_at": r["created_at"], "updated_at": r["updated_at"]}
+                for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/orders/{order_id}/status")
+async def admin_update_order(order_id: str, request: Request,
+                             x_admin_token: str | None = Header(default=None)):
+    """管理后台改订单状态与金额 (报价/定金/尾款流转用): 只认 X-Admin-Token.
+    金额单位为分; status 必须在 ORDER_STATUSES 内; 改动记一条 order_events,
+    客户查进度时能看到状态变化 (note 由管理员写, 别写内部信息)."""
+    require_admin(x_admin_token)
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="请求体需为 JSON")
+    status = (body.get("status") or "").strip()
+    if status not in ORDER_STATUSES:
+        raise HTTPException(status_code=400, detail="状态不合法")
+    total = body.get("total_amount")
+    deposit = body.get("deposit_amount")
+    balance = body.get("balance_amount")
+    for _v in (total, deposit, balance):
+        if _v is not None and (not isinstance(_v, int) or _v < 0):
+            raise HTTPException(status_code=400, detail="金额需为大于等于 0 的整数 (单位: 分)")
+    note = (body.get("note") or "").strip()[:200]
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="订单不存在")
+        _sets = ["status = ?", "updated_at = ?"]
+        _args: list = [status, now]
+        # 状态流转自动打时间戳 (后端改动清单第 3 项): 定金到账/尾款到账/小样交付
+        if status == "deposit_paid":
+            _sets.append("deposit_paid_at = ?")
+            _args.append(now)
+        if status == "balance_paid":
+            _sets.append("final_paid_at = ?")
+            _args.append(now)
+        if status == "sample_ready":
+            _sets.append("sample_delivered_at = ?")
+            _args.append(now)
+        if total is not None:
+            _sets.append("total_amount = ?")
+            _args.append(total)
+        if deposit is not None:
+            _sets.append("deposit_amount = ?")
+            _args.append(deposit)
+        if balance is not None:
+            _sets.append("balance_amount = ?")
+            _args.append(balance)
+        _args.append(order_id)
+        conn.execute(f"UPDATE orders SET {', '.join(_sets)} WHERE id = ?", _args)
+        conn.execute(
+            "INSERT INTO order_events (order_id, status, note, created_at) VALUES (?, ?, ?, ?)",
+            (order_id, status, note or f"状态改为{ORDER_STATUS_LABEL.get(status, status)}", now),
+        )
+        conn.commit()
+        return {"order_id": order_id, "status": status,
+                "status_label": ORDER_STATUS_LABEL.get(status, status)}
+    finally:
+        conn.close()
+
+
+@app.get("/api/admin/feedback")
+def admin_feedback(status: str | None = None, limit: int = 50,
+                   x_admin_token: str | None = Header(default=None)):
+    """管理后台反馈列表 (客服/售后): 按创建时间倒序; status 过滤 open/handling/resolved."""
+    require_admin(x_admin_token)
+    limit = max(1, min(limit, 200))
+    conn = get_conn()
+    try:
+        q = "SELECT * FROM order_feedback"
+        args: list = []
+        if status:
+            q += " WHERE status = ?"
+            args.append(status)
+        q += " ORDER BY created_at DESC LIMIT ?"
+        args.append(limit)
+        rows = conn.execute(q, args).fetchall()
+        return [{"feedback_id": r["id"], "order_id": r["order_id"],
+                 "category": r["category"], "content": r["content"],
+                 "contact": r["contact"], "status": r["status"],
+                 "status_label": ORDER_FEEDBACK_LABEL.get(r["status"], r["status"]),
+                 "response": r["response"], "created_at": r["created_at"],
+                 "updated_at": r["updated_at"]} for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/feedback/{feedback_id}/resolve")
+async def admin_resolve_feedback(feedback_id: int, request: Request,
+                                 x_admin_token: str | None = Header(default=None)):
+    """管理后台处理反馈: 改状态 (handling/resolved) + 写处理记录.
+    处理记录只在管理后台可见; 实际答复走客户留的联系方式 (微信/邮箱) 回过去。"""
+    require_admin(x_admin_token)
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="请求体需为 JSON")
+    status = (body.get("status") or "").strip()
+    if status not in ORDER_FEEDBACK_STATUSES:
+        raise HTTPException(status_code=400, detail="状态不合法")
+    response = (body.get("response") or "").strip()[:1000]
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM order_feedback WHERE id = ?", (feedback_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="反馈不存在")
+        conn.execute(
+            "UPDATE order_feedback SET status = ?, response = ?, updated_at = ? WHERE id = ?",
+            (status, response, now, feedback_id),
+        )
+        conn.commit()
+        return {"feedback_id": feedback_id, "status": status,
+                "status_label": ORDER_FEEDBACK_LABEL.get(status, status)}
     finally:
         conn.close()
 

@@ -31,7 +31,8 @@
         <span id="auth-username"></span>
         <button class="auth-btn" id="btn-logout" type="button">退出</button>
       </span>
-      <button class="auth-btn" id="btn-show-admin" type="button">管理后台</button>
+      <!-- 改动(2026-12-02, 管理入口隐藏): 原来的"管理后台"按钮已去掉, 前台不再有任何管理入口。
+           管理走单独的不公开路径(路径由小黑定, 不写进公开页面、源码注释和文档), 管理功能本身在后端保留。 -->
     </div>
   </div>
 </header>
@@ -49,7 +50,7 @@
       <a href="#" data-goto="tools"><strong>免费工具</strong><span>建站、爬取、剪辑、办公等免费工具</span></a>
       <a href="#" data-goto="tutorials"><strong>教程</strong><span>一步一步的操作指南, 配 B站视频</span></a>
       <a href="#" data-goto="forum"><strong>论坛</strong><span>新人必看、求助问答、资源分享</span></a>
-      <a href="/orders.html"><strong>作业接单</strong><span>课后作业辅导讲解、代码调试、PPT 制作, ¥30 起</span></a>
+      <a href="/orders.html"><strong>作业接单</strong><span>课后作业辅导讲解、代码调试、PPT 制作、CAD 画图，论文代写带免责声明，¥30 起</span></a>
     </div>
   </section>
 
@@ -169,41 +170,9 @@
       <button class="primary" type="submit">回复</button>
       <p class="error" id="reply-error" hidden></p>
     </form>
-
-    <!-- 管理后台 (须管理员 token, token 只存浏览器会话, 不进服务器日志以外的任何地方) -->
-    <div id="admin-panel" class="admin-panel" hidden>
-      <h3>管理后台</h3>
-      <p class="muted">管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。</p>
-      <div class="toolbar">
-        <input type="password" id="admin-token" placeholder="管理员 token" aria-label="管理员 token">
-        <button class="ghost" id="admin-enter" type="button">进入管理</button>
-        <button class="ghost" id="admin-exit" type="button">退出管理</button>
-      </div>
-      <p class="error" id="admin-error" hidden></p>
-      <div id="admin-body" hidden>
-        <h4>查用户</h4>
-        <div class="toolbar">
-          <input type="search" id="admin-user-search" placeholder="用户名 / 邮箱 / IP…" aria-label="查用户">
-          <button class="ghost" id="admin-user-search-btn" type="button">搜索</button>
-        </div>
-        <div id="admin-users"></div>
-        <h4>按 IP 追查</h4>
-        <div class="toolbar">
-          <input type="search" id="admin-ip" placeholder="输入 IP…" aria-label="按 IP 追查">
-          <button class="ghost" id="admin-ip-btn" type="button">查询</button>
-        </div>
-        <div id="admin-ip-result"></div>
-        <h4>AI 爬虫日志 (最近 100 条)</h4>
-        <div class="toolbar"><button class="ghost" id="admin-crawler-btn" type="button">刷新爬虫日志</button></div>
-        <div id="admin-crawlers"></div>
-        <h4>访问日志 (最近 100 条)</h4>
-        <div class="toolbar">
-          <input type="search" id="admin-log-ip" placeholder="按 IP 筛选 (可空)…" aria-label="按 IP 筛选访问日志">
-          <button class="ghost" id="admin-log-btn" type="button">刷新访问日志</button>
-        </div>
-        <div id="admin-logs"></div>
-      </div>
-    </div>
+    <!-- 改动(2026-12-02, 管理入口隐藏): 原来嵌在论坛 tab 里的管理后台(#admin-panel, token 进入)
+         已整块移出本页, 改成独立的管理页模板, 由小黑改名到不公开路径后单独部署,
+         公开页面、导航、站点地图里都不出现。管理功能本身在后端保留, 只藏入口、不删功能。 -->
   </section>
 </main>
 

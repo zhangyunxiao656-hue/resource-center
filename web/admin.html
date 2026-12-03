@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理后台 - 免费资源中心</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!-- 管理页模板 (2026-12-02, 管理入口隐藏):
+     本文件是原来嵌在 index.html 论坛 tab 里的管理后台, 整块移出来的独立页。
+     文件名和部署路径由小黑定, 命名规则: 不带 admin/manage/后台/管理这类一眼能猜到的词;
+     具体路径只记在小黑那边, 不要写进公开页面、公开文档、站点地图、robots.txt 和源码注释。
+     本页不挂任何公开导航和链接, 只能直接走隐藏路径打开; 管理功能本身不变。
+     管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。 -->
+<header>
+  <div class="header-inner">
+    <h1>免费资源中心</h1>
+    <p class="subtitle">管理后台</p>
+  </div>
+</header>
+
+<main>
+  <div id="admin-panel" class="admin-panel">
+    <h3>管理后台</h3>
+    <p class="muted">管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。</p>
+    <div class="toolbar">
+      <input type="password" id="admin-token" placeholder="管理员 token" aria-label="管理员 token">
+      <button class="ghost" id="admin-enter" type="button">进入管理</button>
+      <button class="ghost" id="admin-exit" type="button">退出管理</button>
+    </div>
+    <p class="error" id="admin-error" hidden></p>
+    <div id="admin-body" hidden>
+      <h4>查用户</h4>
+      <div class="toolbar">
+        <input type="search" id="admin-user-search" placeholder="用户名 / 邮箱 / IP…" aria-label="查用户">
+        <button class="ghost" id="admin-user-search-btn" type="button">搜索</button>
+      </div>
+      <div id="admin-users"></div>
+      <h4>按 IP 追查</h4>
+      <div class="toolbar">
+        <input type="search" id="admin-ip" placeholder="输入 IP…" aria-label="按 IP 追查">
+        <button class="ghost" id="admin-ip-btn" type="button">查询</button>
+      </div>
+      <div id="admin-ip-result"></div>
+      <h4>AI 爬虫日志 (最近 100 条)</h4>
+      <div class="toolbar"><button class="ghost" id="admin-crawler-btn" type="button">刷新爬虫日志</button></div>
+      <div id="admin-crawlers"></div>
+      <h4>访问日志 (最近 100 条)</h4>
+      <div class="toolbar">
+        <input type="search" id="admin-log-ip" placeholder="按 IP 筛选 (可空)…" aria-label="按 IP 筛选访问日志">
+        <button class="ghost" id="admin-log-btn" type="button">刷新访问日志</button>
+      </div>
+      <div id="admin-logs"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* 管理页脚本: 从原来 app.js 里的管理后台逻辑原样移出, 接口与鉴权方式不变。
+   后端管理接口仍需校验管理员 token/角色(待小黑确认实际文件路径与鉴权实现位置),
+   未登录或普通用户一律拒绝; 本页只做入口隐藏, 不代替后端鉴权。 */
+(function () {
+  'use strict';
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    var d = new Date(typeof ts === 'number' ? ts * 1000 : ts);
+    if (isNaN(d.getTime())) return String(ts);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+  function emptyMsg(container, text) {
+    container.textContent = '';
+    container.appendChild(el('p', 'empty', text));
+  }
+  function showFormError(id, msg) {
+    var p = document.getElementById(id);
+    p.hidden = false; p.textContent = msg;
+  }
+  function hideFormError(id) { document.getElementById(id).hidden = true; }
+  function getAdminToken() { try { return sessionStorage.getItem('rp_admin_token') || ''; } catch (e) { return ''; } }
+  function adminHeaders() {
+    return { 'Content-Type': 'application/json', 'X-Admin-Token': getAdminToken() };
+  }
+  function apiAdmin(url, opts) {
+    opts = opts || {};
+    opts.headers = adminHeaders();
+    return fetch(url, opts).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) {
+        throw new Error(j.detail || ('HTTP ' + r.status));
+      });
+      return r.json();
+    });
+  }
+  function renderKV(box, obj) {
+    box.textContent = '';
+    var tbl = el('table', 'admin-table');
+    Object.keys(obj).forEach(function (k) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', null, k));
+      var v = obj[k];
+      tr.appendChild(el('td', null, v === null || v === undefined ? '' : String(v)));
+      tbl.appendChild(tr);
+    });
+    box.appendChild(tbl);
+  }
+function renderUsers(users) {
+
+  var box = document.getElementById('admin-users');
+
+  box.textContent = '';
+
+  if (!users.length) { emptyMsg(box, '没有符合条件的用户。'); return; }
+
+  users.forEach(function (u) {
+
+    var card = el('div', 'card admin-user');
+
+    card.appendChild(el('h3', null, u.username + (u.is_banned ? ' [已封禁]' : '') + (u.is_verified ? '' : ' [未验证]')));
+
+    renderKV(card, {
+
+      id: u.id, 邮箱: u.email, 注册IP: (u.register_ip || '') + (u.register_xff ? ' (XFF ' + u.register_xff + ')' : ''),
+
+      最近登录IP: (u.last_login_ip || '') + (u.last_login_xff ? ' (XFF ' + u.last_login_xff + ')' : ''),
+
+      发帖: u.thread_count + ' / 回帖: ' + u.reply_count,
+
+      注册时间: fmtTime(u.created_at)
+
+    });
+
+    var bar = el('div', 'toolbar');
+
+    var bBan = el('button', 'ghost', u.is_banned ? '解封' : '封禁');
+
+    bBan.addEventListener('click', function () {
+
+      apiAdmin('/api/admin/users/' + u.id + (u.is_banned ? '/unban' : '/ban'), { method: 'POST' })
+
+        .then(function () { loadAdminUsers(); })
+
+        .catch(function (err) { showFormError('admin-error', err.message); });
+
+    });
+
+    bar.appendChild(bBan);
+
+    if (!u.is_verified) {
+
+      var bVer = el('button', 'ghost', '管理员核验邮箱');
+
+      bVer.addEventListener('click', function () {
+
+        apiAdmin('/api/admin/users/' + u.id + '/verify', { method: 'POST' })
+
+          .then(function () { loadAdminUsers(); })
+
+          .catch(function (err) { showFormError('admin-error', err.message); });
+
+      });
+
+      bar.appendChild(bVer);
+
+    }
+
+    var bDetail = el('button', 'ghost', '详情 (登录记录/发帖)');
+
+    bDetail.addEventListener('click', function () {
+
+      apiAdmin('/api/admin/users/' + u.id).then(function (d) {
+
+        var pre = el('pre', 'admin-pre', JSON.stringify(d, null, 2));
+
+        card.appendChild(pre);
+
+      }).catch(function (err) { showFormError('admin-error', err.message); });
+
+    });
+
+    bar.appendChild(bDetail);
+
+    card.appendChild(bar);
+
+    box.appendChild(card);
+
+  });
+
+}
+
+function loadAdminUsers() {
+
+  hideFormError('admin-error');
+
+  var q = document.getElementById('admin-user-search').value.trim();
+
+  apiAdmin('/api/admin/users' + (q ? '?search=' + encodeURIComponent(q) : ''))
+
+    .then(renderUsers)
+
+    .catch(function (err) { showFormError('admin-error', '管理接口失败: ' + err.message); });
+
+}
+document.getElementById('admin-enter').addEventListener('click', function () {
+  try { sessionStorage.setItem('rp_admin_token', document.getElementById('admin-token').value); } catch (e) {}
+  document.getElementById('admin-body').hidden = false;
+  loadAdminUsers();
+});
+document.getElementById('admin-exit').addEventListener('click', function () {
+  try { sessionStorage.removeItem('rp_admin_token'); } catch (e) {}
+  document.getElementById('admin-token').value = '';
+  document.getElementById('admin-body').hidden = true;
+});
+document.getElementById('admin-user-search-btn').addEventListener('click', loadAdminUsers);
+document.getElementById('admin-ip-btn').addEventListener('click', function () {
+  hideFormError('admin-error');
+  var ip = document.getElementById('admin-ip').value.trim();
+  if (!ip) { showFormError('admin-error', '请先输入 IP。'); return; }
+  apiAdmin('/api/admin/by-ip?ip=' + encodeURIComponent(ip)).then(function (d) {
+    var box = document.getElementById('admin-ip-result');
+    box.textContent = '';
+    box.appendChild(el('pre', 'admin-pre', JSON.stringify(d, null, 2)));
+  }).catch(function (err) { showFormError('admin-error', err.message); });
+});
+document.getElementById('admin-crawler-btn').addEventListener('click', function () {
+  hideFormError('admin-error');
+  apiAdmin('/api/admin/crawler-logs?limit=100').then(function (rows) {
+    var box = document.getElementById('admin-crawlers');
+    box.textContent = '';
+    if (!rows.length) { emptyMsg(box, '暂无 AI 爬虫访问记录。'); return; }
+    box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
+  }).catch(function (err) { showFormError('admin-error', err.message); });
+});
+document.getElementById('admin-log-btn').addEventListener('click', function () {
+  hideFormError('admin-error');
+  var ip = document.getElementById('admin-log-ip').value.trim();
+  apiAdmin('/api/admin/access-logs?limit=100' + (ip ? '&ip=' + encodeURIComponent(ip) : '')).then(function (rows) {
+    var box = document.getElementById('admin-logs');
+    box.textContent = '';
+    if (!rows.length) { emptyMsg(box, '暂无访问记录。'); return; }
+    box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
+  }).catch(function (err) { showFormError('admin-error', err.message); });
+});
+})();
+</script>
+</body>
+</html>

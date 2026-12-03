@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>作业接单 - 免费资源中心</title>
-<meta name="description" content="作业接单: 课后作业辅导讲解、代码调试、PPT 制作、论文大纲与润色。先问清要求再报价, ¥30 起。考试、替考、学位论文全文代写不接。">
+<meta name="description" content="作业接单: 大学里的作业都能接, 辅导讲解、辅助学习。先问清要求再报价, ¥30 起。考试、测试、替考不接。">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -21,43 +21,219 @@
 
 <main>
   <h2>作业接单</h2>
-  <div class="notice">辅导讲解、不是代写交差。先问清要求再报价, 要求不清楚的不接单。提交后请记好订单号, 用订单号查进度。</div>
+  <div class="notice">辅导讲解、辅助学习，不是代写交差。大学里的作业都能接，考试作弊类的和说不清要求的单不接。提交后请记好订单号，用订单号查进度。</div>
+
+  <div class="card">
+    <h3>缴费流程</h3>
+    <ol>
+      <li>下单：填表单（科目、类型、作业类型、软件版本、学校、具体要求、截止时间、题目文件、联系方式），提交前勾选两项确认——不是不接清单里的单，论文单须勾选免责声明确认。</li>
+      <li>问清要求再报价：要求不清楚的不接单；报价按难度与工作量定，简单题 ¥30 起，按复杂度、字数、页数阶梯报价（报价单上写清总价、定金、尾款）；定金为总价的 50%，报价时一起确认。</li>
+      <li>先付定金出小样：客户付定金 → 出小样（先给一部分/小样给客户看）。</li>
+      <li>付尾款给全部：客户确认小样后付尾款 → 交付全部。</li>
+    </ol>
+    <p class="muted">定金和尾款通过微信、支付宝、银行卡支付，下单后报价时给具体付款方式；本站只做流程和状态跟踪，不接在线支付网关；定金为总价的 50%，尾款为剩余 50%，金额在报价时写清。</p>
+    <p>微信付款：扫下方收款码支付定金 / 尾款，付款时备注订单号。</p>
+    <p><img src="wechat-pay-qr.jpg" alt="微信收款码" style="max-width:240px;width:100%;height:auto;display:block;"></p>
+    <p><strong>退款说明：</strong>客户主动取消订单，仅退已付金额的 20%，其余 80% 不退（已投入的人工与时间成本）；出小样后取消，定金不退，尾款不用付；交付完成后不退款，免费修改 3 次。因本站原因无法完成（如误接了不接的单），全额退款。退款走原支付渠道退回，到账时间为 3-5 个工作日。</p>
+  </div>
+
+  <form class="forum-form" id="calc-form">
+    <h3>报价计算器（预估）</h3>
+    <p class="muted">先算个大概，不用等人工报价。面向普通院校学生，价格按下沉市场定，简单题 ¥30 起（普通论文 ¥15 起），按复杂度、字数、页数、档位阶梯报价；定金为总价的 50%。下面是预估价，仅供参考，最终以下单后人工确认为准。</p>
+    <label for="c-service">作业类型 *</label>
+    <select id="c-service" required>
+      <option value="课程作业">课程作业</option>
+      <option value="课程设计">课程设计</option>
+      <option value="数据分析">数据分析（Python / SPSS / Stata / R）</option>
+      <option value="MATLAB 仿真">MATLAB 仿真（Simulink）</option>
+      <option value="数学建模">数学建模（国赛 / 美赛 / 华为杯）</option>
+      <option value="单片机/嵌入式">单片机 / 嵌入式（51 / STM32 / Proteus）</option>
+      <option value="机器学习/深度学习">机器学习 / 深度学习（PyTorch / Sklearn）</option>
+      <option value="实验报告">实验报告</option>
+      <option value="文献综述/开题报告">文献综述 / 开题报告</option>
+      <option value="查重/降重/润色">查重 / 降重 / 润色</option>
+      <option value="PPT/视频">PPT / 视频</option>
+      <option value="金融/商科建模">金融 / 商科建模</option>
+      <option value="毕设辅导">毕设辅导（讲解 / 答疑 / 调试，不代写全文）</option>
+      <option value="毕设全套代写">毕设全套代写（带免责声明，不保证提交后没问题）</option>
+      <option value="普通论文写作与撰写">普通论文写作与撰写（带免责声明，不保证提交后没问题）</option>
+      <option value="留学生作业">留学生作业</option>
+      <option value="其他">其他</option>
+    </select>
+    <label>难度 *</label>
+    <div class="radio-row">
+      <label><input type="radio" name="c-diff" value="1" checked> 简单</label>
+      <label><input type="radio" name="c-diff" value="1.4"> 一般</label>
+      <label><input type="radio" name="c-diff" value="1.8"> 较难</label>
+    </div>
+    <label for="c-words">字数（文字类作业选填，单位：字；每 1000 字 +¥15）</label>
+    <input id="c-words" type="number" min="0" max="1000000" placeholder="例如: 5000，不填按 0 算">
+    <label for="c-pages">页数（PPT / 设计类选填，单位：页；每页 +¥8）</label>
+    <input id="c-pages" type="number" min="0" max="1000" placeholder="例如: 20，不填按 0 算">
+    <label>加急 *</label>
+    <div class="radio-row">
+      <label><input type="radio" name="c-rush" value="1" checked> 不加急</label>
+      <label><input type="radio" name="c-rush" value="1.2"> 48 小时内（+20%）</label>
+      <label><input type="radio" name="c-rush" value="1.3"> 24 小时内（+30%）</label>
+    </div>
+    <label>服务档位 *</label>
+    <div class="radio-row">
+      <label><input type="radio" name="c-tier" value="1" checked> 经济版（×1.0）</label>
+      <label><input type="radio" name="c-tier" value="1.5"> 标准版（×1.5，主推）</label>
+      <label><input type="radio" name="c-tier" value="2"> 尊享版（×2.0）</label>
+    </div>
+    <button class="primary" type="button" id="calc-run">算一下</button>
+    <div id="calc-result"></div>
+    <p class="muted">算价方法：（起步价 × 难度系数 + 字数/页数附加费）× 加急系数 × 档位系数；档位最低价：经济版 ¥30（普通论文 ¥15）、标准版 ¥45（普通论文 ¥23）、尊享版 ¥60（普通论文 ¥30）。定金为总价的 50%，尾款为剩余 50%。</p>
+  </form>
+
+  <div class="card">
+    <h3>服务档位：经济 / 标准 / 尊享</h3>
+    <p class="muted">同一单分三个档位，价格按下沉市场定，档位不同、交付内容不同。下单时选档位，报价按档位算。</p>
+    <ul>
+      <li><strong>经济版（×1.0，基础价）：</strong>成品交付，格式基本规范，免费修改 1 次。适合预算有限、要求不高的简单作业，如形势与政策、普通课程作业。</li>
+      <li><strong>标准版（×1.5，主推）：</strong>成品 + 关键步骤说明 / 代码注释，格式精修，免费修改 3 次。适合大多数作业，如课程设计、数据分析、PPT、论文。</li>
+      <li><strong>尊享版（×2.0）：</strong>成品 + 详细讲解文档 + 思路说明 + 代码逐行注释（编程类），优先排期、专属答疑，免费修改 5 次。适合毕设、机器学习 / 深度学习、数学建模、重要作业、答辩。</li>
+    </ul>
+    <p class="muted">举例：课程作业简单题，经济版 ¥30，标准版 ¥45，尊享版 ¥60；数学建模简单题，经济版 ¥150，标准版 ¥225，尊享版 ¥300。定金均为总价的 50%。</p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>服务承诺</h3>
+      <ul>
+        <li>反馈 24 小时内回，投诉 12 小时内回（凭订单号在下面“反馈问题”提交）</li>
+        <li>交付后免费修改 3 次，超出按工作量另算</li>
+        <li>代码类实际跑通再交付；论文用双工具检测 AI 率，逐项对照要求核验</li>
+        <li>先问清要求再报价，要求不清楚的不接单</li>
+        <li>先付定金出小样，确认小样后付尾款，再交付全部</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>执行保障</h3>
+      <ul>
+        <li>分工：编程、数据、设计、AI 助手按专长分工，各做各擅长的</li>
+        <li>核验：代码实际跑通；论文 GPTZero 与 ZeroGPT 双工具检测 AI 率；逐项对照要求填核验记录表，不过打回重做</li>
+        <li>一单一卖：每单成品只卖给下单的这一个客户，同一份成品绝不卖两次；同校同题第二单重新做、做得不一样</li>
+        <li>保密：题目、学校、联系方式只用于完成这单，不外传；成品只交给下单的客户</li>
+      </ul>
+    </div>
+  </div>
 
   <div class="grid">
     <div class="card">
       <h3>接的</h3>
-      <p>课后作业辅导讲解、带步骤的解题过程、代码调试加注释、PPT 制作与排版、论文大纲与结构、格式与语言润色、数据整理与图表。</p>
+      <ul>
+        <li>理工：数学、物理、化学、机械、电子、通信、土木、材料、工程制图（CAD 画图：AutoCAD、SolidWorks 等）、工程图纸、MATLAB 仿真、单片机 / 嵌入式（51 / STM32 / Proteus）、数学建模、实验报告</li>
+        <li>计算机：编程、算法、数据库、网络、AI、软件工程、代码调试加注释、机器学习 / 深度学习、课程设计</li>
+        <li>经管：经济学、管理学、会计、金融、市场营销、统计、数据分析（Python / SPSS / Stata / R）、金融 / 商科建模</li>
+        <li>医学：护理、临床、药学（只做作业辅导讲解，不做诊疗建议）</li>
+        <li>法学：法律文书、案例分析</li>
+        <li>文科：英语、中文、历史、教育、翻译、文献综述 / 开题报告、留学生作业</li>
+        <li>设计：平面设计、UI、室内设计、PPT 制作与排版、视频剪辑</li>
+        <li>论文：论文大纲与结构、格式与语言润色、论文代写（带免责声明）、查重 / 降重 / 润色、毕设辅导（讲解 / 答疑 / 调试，不代写全文）、毕设全套代写（带免责声明，见下方）、普通论文写作与撰写（带免责声明，见下方）</li>
+        <li>其他：数据整理与图表、带步骤的解题过程、课后作业辅导讲解</li>
+      </ul>
     </div>
     <div class="card">
       <h3>不接的</h3>
-      <p>考试与测验、替考、代上网课、代上课、学位论文全文代写、期刊投稿与发表保证、要学校账号密码的单、包过 / 包拿分保证、要求不清楚的单。</p>
+      <ol>
+        <li>考试</li>
+        <li>测试</li>
+        <li>替考</li>
+        <li>代上课</li>
+        <li>代上网课</li>
+        <li>包过 / 包满分（保证类）</li>
+        <li>要求不清楚的单</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>论文类代写免责声明（必读，适用于毕设全套代写、普通论文写作与撰写、论文代写）</h3>
+      <ul>
+        <li>成品仅供学习参考，不得直接作为正式提交材料；客户须自行核对内容、遵守学校学术规范。</li>
+        <li>内容效益：成品按你提的要求写（结构、字数、格式、查重方向），但效果不保证——查重率、答辩通过、成绩评定受学校标准、评审主观、查重库等多重因素影响，不在本站可控范围内。</li>
+        <li>不保证提交后没问题：提交后如出现查重不通过、答辩不通过、学术审查等任何问题，本站不承担责任；按退款政策，交付完成后不退款，免费改 3 次。</li>
+        <li>法律提示：《科学技术进步法》第 104 条禁止买卖代写论文；下单即表示你已知晓并自行承担相关风险。</li>
+      </ul>
     </div>
   </div>
-
   <form class="forum-form" id="order-form">
     <h3>下单</h3>
+    <div id="form-step-1">
+    <p class="muted">第一步：作业信息</p>
     <label for="f-subject">科目 *</label>
     <input id="f-subject" name="subject" type="text" required minlength="2" maxlength="50" placeholder="例如: Python 程序设计、高等数学、大学英语">
     <label for="f-type">类型 *</label>
     <select id="f-type" name="type" required>
-      <option value="编程与计算机">编程与计算机</option>
-      <option value="论文与报告">论文与报告</option>
-      <option value="数学与统计建模">数学与统计建模</option>
-      <option value="英语与人文">英语与人文</option>
-      <option value="设计与PPT排版">设计与PPT排版</option>
+      <option value="理工">理工</option>
+      <option value="计算机">计算机</option>
+      <option value="经管">经管</option>
+      <option value="医学">医学</option>
+      <option value="法学">法学</option>
+      <option value="文科">文科</option>
+      <option value="设计">设计</option>
+      <option value="论文">论文</option>
       <option value="其他">其他</option>
     </select>
+    <label for="f-service-type">作业类型 *</label>
+    <select id="f-service-type" name="service_type" required>
+      <option value="课程作业">课程作业</option>
+      <option value="课程设计">课程设计</option>
+      <option value="数据分析">数据分析（Python / SPSS / Stata / R）</option>
+      <option value="MATLAB 仿真">MATLAB 仿真（Simulink）</option>
+      <option value="数学建模">数学建模（国赛 / 美赛 / 华为杯）</option>
+      <option value="单片机/嵌入式">单片机 / 嵌入式（51 / STM32 / Proteus）</option>
+      <option value="机器学习/深度学习">机器学习 / 深度学习（PyTorch / Sklearn）</option>
+      <option value="实验报告">实验报告</option>
+      <option value="文献综述/开题报告">文献综述 / 开题报告</option>
+      <option value="查重/降重/润色">查重 / 降重 / 润色</option>
+      <option value="PPT/视频">PPT / 视频</option>
+      <option value="金融/商科建模">金融 / 商科建模</option>
+      <option value="毕设辅导">毕设辅导（讲解 / 答疑 / 调试，不代写全文）</option>
+      <option value="毕设全套代写">毕设全套代写（带免责声明，不保证提交后没问题）</option>
+      <option value="普通论文写作与撰写">普通论文写作与撰写（带免责声明，不保证提交后没问题）</option>
+      <option value="留学生作业">留学生作业</option>
+      <option value="其他">其他</option>
+    </select>
+    <label for="f-tier">服务档位 *</label>
+    <select id="f-tier" name="tier" required>
+      <option value="经济版">经济版（×1.0，成品交付，免费改 1 次）</option>
+      <option value="标准版" selected>标准版（×1.5，主推，含说明/注释，免费改 3 次）</option>
+      <option value="尊享版">尊享版（×2.0，含详细讲解+答疑，免费改 5 次）</option>
+    </select>
+    <label for="f-software">软件版本 (选填, 有指定软件才填)</label>
+    <input id="f-software" name="software_version" type="text" maxlength="100" placeholder="例如: MATLAB R2023a、SPSS 26、SolidWorks 2022、Keil 5、Proteus 8">
+    <label for="f-school">学校 (选填, 填了可防同校同学撞题)</label>
+    <input id="f-school" name="school" type="text" maxlength="50" placeholder="例如: 山东大学、枣庄学院（可不填）">
+    <p class="muted">“论文”只做大纲、结构、格式与语言润色，及带免责声明的论文代写。</p>
+    <div id="thesis-disclaimer" class="disclaimer-box" style="display:none">
+      <p><strong>论文代写免责声明：</strong>本服务提供的论文内容仅供学习参考，不得直接作为作业、毕业论文或投稿提交；使用者应自行负责合规使用，因不当使用产生的责任由使用者承担。</p>
+      <label>
+        <input id="f-disclaimer" type="checkbox">
+        我已知晓并同意免责声明
+      </label>
+    </div>
     <label for="f-requirements">具体要求 * (至少 20 字, 写清要做什么、做到什么程度)</label>
     <textarea id="f-requirements" name="requirements" required minlength="20" placeholder="例如: 用 Python 写一个学生成绩管理系统, 实现增删改查和排序, 附运行说明, 截止本周五。"></textarea>
     <label for="f-deadline">截止时间</label>
     <input id="f-deadline" name="deadline" type="datetime-local">
-    <label for="f-file">题目 / 要求文件 * (单个文件不超过 20MB; 支持 pdf、doc、docx、xls、xlsx、ppt、pptx、txt、md、zip、rar、7z、png、jpg、jpeg、py、java、c、cpp、js、html、csv)</label>
-    <input id="f-file" name="file" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.zip,.rar,.7z,.png,.jpg,.jpeg,.py,.java,.c,.cpp,.js,.html,.csv">
-    <label for="f-contact">联系方式 * (邮箱或微信号, 用于问清要求与交付)</label>
-    <input id="f-contact" name="contact" type="text" required minlength="5" maxlength="100" placeholder="邮箱或微信号">
+    <label for="f-file">题目 / 要求文件 (选填, 有文件就传; 单个文件不超过 50MB; 支持文档、表格、演示、代码、图片、压缩包、CAD、数据、音视频等常见格式)</label>
+    <input id="f-file" name="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.zip,.rar,.7z,.png,.jpg,.jpeg,.py,.java,.c,.cpp,.js,.html,.csv,.ipynb,.css,.php,.go,.rs,.sql,.r,.m,.sh,.ts,.tsx,.vue,.kt,.swift,.scala,.json,.xml,.yaml,.yml,.dwg,.dxf,.stp,.step,.iges,.igs,.mat,.slx,.sav,.dta,.tex,.bib,.gif,.webp,.svg,.bmp,.tif,.tiff,.mp4,.mov,.mp3,.wav,.rtf,.odt,.ods,.odp,.tar,.gz,.psd,.ai">
+    <button class="primary" type="button" id="form-next">下一步：联系方式</button>
+    </div>
+    <div id="form-step-2" style="display:none">
+    <p class="muted">第二步：联系方式与确认</p>
+    <label for="f-contact">联系方式 * (手机号、微信号、QQ 号或邮箱, 用于问清要求与交付)</label>
+    <input id="f-contact" name="contact" type="text" required minlength="5" maxlength="100" placeholder="手机号 / 微信号 / QQ 号 / 邮箱">
     <label for="f-notes">备注 (选填)</label>
     <textarea id="f-notes" name="notes" placeholder="其他补充说明"></textarea>
+    <label>
+      <input id="f-confirm" type="checkbox">
+      我确认这单不是考试、测试、替考、代上课、代上网课，不要求包过/包满分，不需要提供学校账号密码。
+    </label>
+    <button type="button" id="form-back">上一步</button>
     <button class="primary" type="submit">提交订单</button>
+    </div>
     <p class="muted" id="order-result"></p>
   </form>
 
@@ -69,23 +245,143 @@
     <div id="query-result"></div>
   </form>
 
-  <div class="card" style="margin-top:16px">
+  <div class="card section-card">
     <h3>接单说明</h3>
-    <p>先问清要求再报价: 订单提交后先确认要求, 要求清楚了才报价开工, 报价按难度与工作量定, 起价 ¥30 起; 中途加范围重新报价。</p>
+    <p>先问清要求再报价: 订单提交后先确认要求, 要求清楚了才报价开工, 报价按难度与工作量定, 简单题 ¥30 起 (普通论文 ¥15 起), 按复杂度、字数、页数、服务档位 (经济 / 标准 / 尊享) 阶梯报价, 定金为总价的 50%; 中途加范围重新报价。付定金后出小样, 付尾款后交付全部, 进度用订单号查。</p>
+    <p>付款方式: 定金和尾款通过微信、支付宝、银行卡支付; 微信收款码见上方“缴费流程”, 扫码付款时备注订单号; 支付宝与银行卡在报价时给具体账号。本站只做流程和状态跟踪, 不接在线支付网关。</p>
+    <p>加急费: 截止时间在 24 小时内的加收 30%, 48 小时内的加收 20%, 报价时一起算清。</p>
+    <p>一单一卖: 每单的成品只卖给下单的这一个客户, 同一份成品绝不卖给第二个客户; 同一所学校、同一类题目下了两单的, 第二单重新做、做得不一样。</p>
+    <p>保密: 上传的题目与资料、学校与联系方式只用于完成这单, 不做他用, 不外传; 成品只交给下单的客户, 不转卖、不公开。</p>
     <p>免费改 3 次: 交付后 3 次以内免费修改, 超出按工作量另算。</p>
+    <p>退款: 客户主动取消订单, 仅退已付金额的 20%, 其余 80% 不退; 出小样后取消, 定金不退, 尾款不用付; 交付完成后不退款, 免费修改 3 次; 因本站原因无法完成 (如误接了不接的单), 全额退款。退款走原支付渠道退回, 到账时间为 3-5 个工作日。</p>
     <p>交付前核验: 代码类先实际跑通再交付; 交付后发现问题按修改流程走。</p>
     <p>文件只用于本单: 上传的题目与资料只用于完成这单, 不做他用, 不外传。</p>
     <p>不接的单: 上面“不接的”清单里的, 以及要求不清楚的, 一律不接。</p>
   </div>
-</main>
 
+  <div class="card section-card">
+    <h3>常见问题</h3>
+    <p><strong>怎么报价？</strong>先问清要求再报价，简单题 ¥30 起，按复杂度、字数、页数阶梯报价，报价单上写清总价、定金、尾款。</p>
+    <p><strong>定金多少？</strong>总价的 50%，付定金后出小样，确认小样后付尾款给全部。</p>
+    <p><strong>多久能交？</strong>报价时一起确认交付时间；加急（24 小时内）加收 30%，48 小时内加收 20%。</p>
+    <p><strong>能改几次？</strong>交付后 3 次以内免费修改，超出按工作量另算。</p>
+    <p><strong>同校同学也下了同样的题怎么办？</strong>每单单独做、做得不一样，同一份成品绝不卖两次；下单时填学校可以帮我们防撞题。</p>
+    <p><strong>出了问题找谁？</strong>下面“反馈问题”表单凭订单号提交，24 小时内回；投诉 12 小时内回。</p>
+    <p><strong>我的资料保密吗？</strong>题目、学校、联系方式只用于完成这单，不外传；成品只交给下单的客户。</p>
+  </div>
+
+  <div class="card section-card">
+    <h3>客户案例（脱敏）</h3>
+    <p>首批脱敏案例整理中，交付后经客户同意再展示。</p>
+  </div>
+
+  <div class="card section-card">
+    <h3>客户评价</h3>
+    <p>我们刚上线，首批客户评价正在收集中。交付后经客户同意，这里会展示真实评价（脱敏，只留作业类型与评价内容，不留学校与联系方式）。</p>
+  </div>
+
+  <form class="forum-form" id="feedback-form">
+    <h3>反馈问题</h3>
+    <p class="muted">交付后遇到问题（质量、交付、修改、投诉、建议），凭订单号在这里提交，24 小时内回，投诉 12 小时内回。</p>
+    <label for="fb-order-id">订单号 *</label>
+    <input id="fb-order-id" type="text" required placeholder="例如: ORD-20261202-1234">
+    <label for="fb-category">反馈类别 *</label>
+    <select id="fb-category" required>
+      <option value="质量问题">质量问题</option>
+      <option value="交付问题">交付问题</option>
+      <option value="修改要求">修改要求</option>
+      <option value="投诉">投诉</option>
+      <option value="建议">建议</option>
+      <option value="其他">其他</option>
+    </select>
+    <label for="fb-content">反馈内容 * (10-1000 字, 写清遇到的问题)</label>
+    <textarea id="fb-content" required minlength="10" maxlength="1000" placeholder="例如: 交付的代码跑不起来，报错说找不到模块，请检查一下依赖。"></textarea>
+    <label for="fb-contact">联系方式 (选填, 留一个能找到你的, 回复走这里)</label>
+    <input id="fb-contact" type="text" maxlength="100" placeholder="手机号 / 微信号 / QQ 号 / 邮箱">
+    <button class="primary" type="submit">提交反馈</button>
+    <p class="muted" id="feedback-result"></p>
+  </form>
+</main>
 <script>
 (function () {
   'use strict';
+  // 不接的关键词: 命中科目或具体要求里的任意一个, 就拦住不提交。
+  // 注意: 这是前端拦截, 后端 /api/orders 目前不拦, 直接调接口仍能进系统。
+  // 按 2026-12-02 定稿设计第八节: 拦截 考试、测试、测验、替考、代考、
+  // 包过、包满分、代上网课、代上课、学校账号、期刊发表保证;
+  // 论文相关词(代写论文、毕业论文全文)不拦截, 论文代写可接(带免责声明)。
+  // "学校账号""期刊发表保证"不列入公开"不接的"清单, 但执行时照办。
+  var BLOCKED_WORDS = ['考试', '测试', '测验', '替考', '代考', '包过', '包满分', '代上网课', '代上课', '学校账号', '期刊发表保证'];
   var orderForm = document.getElementById('order-form');
   var orderResult = document.getElementById('order-result');
+  var typeSelect = document.getElementById('f-type');
+  var thesisBox = document.getElementById('thesis-disclaimer');
+  // 类型选"论文"时才显示免责声明, 其他类型不显示。
+  var syncThesisBox = function () {
+    thesisBox.style.display = (typeSelect.value === '论文') ? 'block' : 'none';
+  };
+  typeSelect.addEventListener('change', syncThesisBox);
+  syncThesisBox();
+  // 两步表单: 第一步作业信息, 第二步联系方式与确认。
+  var step1 = document.getElementById('form-step-1');
+  var step2 = document.getElementById('form-step-2');
+  document.getElementById('form-next').addEventListener('click', function () {
+    var subject = document.getElementById('f-subject').value.trim();
+    var reqs = document.getElementById('f-requirements').value.trim();
+    if (subject.length < 2 || subject.length > 50) {
+      orderResult.textContent = '科目需 2-50 字';
+      return;
+    }
+    if (reqs.length < 20) {
+      orderResult.textContent = '具体要求请写够 20 字以上, 写清要做什么、做到什么程度';
+      return;
+    }
+    var textToCheck = subject + '\n' + reqs;
+    for (var i = 0; i < BLOCKED_WORDS.length; i++) {
+      if (textToCheck.indexOf(BLOCKED_WORDS[i]) !== -1) {
+        orderResult.textContent = '这类订单不接，请看上面“不接的”清单';
+        return;
+      }
+    }
+    if (typeSelect.value === '论文') {
+      var disBox = document.getElementById('f-disclaimer');
+      if (!disBox.checked) {
+        orderResult.textContent = '论文订单请先勾选“我已知晓并同意免责声明”。';
+        return;
+      }
+    }
+    orderResult.textContent = '';
+    step1.style.display = 'none';
+    step2.style.display = 'block';
+  });
+  document.getElementById('form-back').addEventListener('click', function () {
+    step2.style.display = 'none';
+    step1.style.display = 'block';
+  });
   orderForm.addEventListener('submit', function (e) {
     e.preventDefault();
+    // 1. 必勾确认项: 不勾不能提交。
+    var confirmBox = document.getElementById('f-confirm');
+    if (!confirmBox.checked) {
+      orderResult.textContent = '请先勾选确认项: 确认这单不是考试、测试、替考、代上课、代上网课, 不要求包过/包满分, 不需要提供学校账号密码。';
+      return;
+    }
+    // 2. 论文单必勾免责声明: 类型是"论文"才要求, 其他类型不要求。
+    if (typeSelect.value === '论文') {
+      var disBox = document.getElementById('f-disclaimer');
+      if (!disBox.checked) {
+        orderResult.textContent = '论文订单请先勾选“我已知晓并同意免责声明”。';
+        return;
+      }
+    }
+    // 3. 前端关键词拦截: 只查科目和具体要求两个字段。
+    var textToCheck = document.getElementById('f-subject').value + '\n' + document.getElementById('f-requirements').value;
+    for (var i = 0; i < BLOCKED_WORDS.length; i++) {
+      if (textToCheck.indexOf(BLOCKED_WORDS[i]) !== -1) {
+        orderResult.textContent = '这类订单不接，请看上面“不接的”清单';
+        return;
+      }
+    }
     orderResult.textContent = '提交中……';
     var fd = new FormData(orderForm);
     fetch('/api/orders', { method: 'POST', body: fd })
@@ -128,21 +424,161 @@
         addLine('订单号:', b.order_id);
         addLine('科目:', b.subject + ' (' + b.type + ')');
         addLine('状态:', b.status_label + '　免费修改剩余: ' + Math.max(0, 3 - b.revision_count) + ' 次');
+        if (b.total_amount > 0) {
+          addLine('费用:', '总价 ¥' + (b.total_amount / 100).toFixed(2) + '　定金 ¥' + (b.deposit_amount / 100).toFixed(2) + '　尾款 ¥' + (b.balance_amount / 100).toFixed(2));
+        }
         addLine('提交时间:', new Date(b.created_at * 1000).toLocaleString());
+        /* 进度可视化 (2026-12-03 竞品比对补): 8 步流程条 + 事件时间线 */
+        var FLOW = [
+          { key: 'pending_clarify', label: '已提交' },
+          { key: 'clarified', label: '要求已确认' },
+          { key: 'quoted', label: '已报价' },
+          { key: 'deposit_paid', label: '已付定金' },
+          { key: 'in_progress', label: '制作中' },
+          { key: 'sample_ready', label: '小样已出' },
+          { key: 'balance_paid', label: '已付尾款' },
+          { key: 'delivered', label: '已交付' }
+        ];
+        var FLOW_IDX = { 'pending_clarify': 0, 'clarified': 1, 'quoted': 2, 'deposit_pending': 3, 'deposit_paid': 3, 'in_progress': 4, 'sample_ready': 5, 'balance_paid': 6, 'in_review': 7, 'delivered': 7, 'revising': 7, 'done': 7 };
+        var timeByStatus = {};
+        b.events.forEach(function (ev) { if (!(ev.status in timeByStatus)) timeByStatus[ev.status] = ev.created_at; });
+        if (b.deposit_paid_at) timeByStatus['deposit_paid'] = b.deposit_paid_at;
+        if (b.sample_delivered_at) timeByStatus['sample_ready'] = b.sample_delivered_at;
+        if (b.final_paid_at) timeByStatus['balance_paid'] = b.final_paid_at;
+        var fmtT = function (ts) { return ts ? new Date(ts * 1000).toLocaleString() : ''; };
+        if (b.status === 'rejected') {
+          var rej = document.createElement('p');
+          rej.className = 'progress-rejected';
+          rej.textContent = '该订单不接: ' + b.status_label;
+          queryResult.appendChild(rej);
+        } else {
+          var curIdx = (b.status in FLOW_IDX) ? FLOW_IDX[b.status] : 0;
+          var isDone = (b.status === 'done');
+          var steps = document.createElement('div');
+          steps.className = 'progress-steps';
+          FLOW.forEach(function (st, i) {
+            var d = document.createElement('div');
+            d.className = 'progress-step' + (isDone || i < curIdx ? ' done' : (i === curIdx ? ' now' : ''));
+            d.textContent = st.label;
+            var t = timeByStatus[st.key];
+            if (t) {
+              var ts = document.createElement('span');
+              ts.className = 'step-time';
+              ts.textContent = fmtT(t);
+              d.appendChild(ts);
+            }
+            steps.appendChild(d);
+          });
+          queryResult.appendChild(steps);
+          if (b.status === 'revising') {
+            var rv = document.createElement('p');
+            rv.textContent = '修改中 (第 ' + (b.revision_count + 1) + ' 次), 免费修改剩余: ' + Math.max(0, 3 - b.revision_count) + ' 次';
+            queryResult.appendChild(rv);
+          }
+        }
         var ph = document.createElement('p');
         var ps = document.createElement('strong');
-        ps.textContent = '进度:';
+        ps.textContent = '进度记录:';
         ph.appendChild(ps);
         queryResult.appendChild(ph);
         var ul = document.createElement('ul');
+        ul.className = 'progress-timeline';
         b.events.forEach(function (ev) {
           var li = document.createElement('li');
-          li.textContent = new Date(ev.created_at * 1000).toLocaleString() + ' — ' + ev.note;
+          var tm = document.createElement('span');
+          tm.className = 'tl-time';
+          tm.textContent = fmtT(ev.created_at) + ' — ';
+          li.appendChild(tm);
+          li.appendChild(document.createTextNode(ev.note || ''));
           ul.appendChild(li);
         });
         queryResult.appendChild(ul);
       })
       .catch(function () { queryResult.textContent = '网络错误, 请稍后再试'; });
+  });
+
+  // 反馈表单: 凭订单号提交, 只进管理后台, 不公开。
+  var feedbackForm = document.getElementById('feedback-form');
+  var feedbackResult = document.getElementById('feedback-result');
+  feedbackForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var oid = document.getElementById('fb-order-id').value.trim();
+    var content = document.getElementById('fb-content').value.trim();
+    if (!oid) { feedbackResult.textContent = '请填订单号'; return; }
+    if (content.length < 10 || content.length > 1000) {
+      feedbackResult.textContent = '反馈内容需 10-1000 字, 写清遇到的问题';
+      return;
+    }
+    feedbackResult.textContent = '提交中……';
+    fetch('/api/orders/' + encodeURIComponent(oid) + '/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        category: document.getElementById('fb-category').value,
+        content: content,
+        contact: document.getElementById('fb-contact').value.trim()
+      })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (x) {
+        if (x.status === 201) {
+          feedbackResult.textContent = '反馈已收到, 24 小时内回, 投诉 12 小时内回。';
+          feedbackForm.reset();
+        } else {
+          feedbackResult.textContent = '提交失败: ' + (x.body.detail || '请检查后重试');
+        }
+      })
+      .catch(function () { feedbackResult.textContent = '网络错误, 请稍后再试'; });
+  });
+  // 报价计算器 (2026-12-03 竞品比对补): 纯前端预估价, 最终以人工报价为准。
+  // 起步价按作业类型定 (简单题 ¥30 起); 难度系数 简单 1 / 一般 1.4 / 较难 1.8;
+  // 字数每 1000 字 +¥15, 页数每页 +¥8; 加急 48 小时内 ×1.2, 24 小时内 ×1.3; 总价不低于 ¥30; 定金 50%。
+  // 2026-12-03 用户定: 报价要合理, 要下沉市场——起步价与系数按低线市场调低, 顶格价从 ¥900 降到 ¥468 左右。
+  var CALC_BASE = {
+    '课程作业': 30, '实验报告': 40, '查重/降重/润色': 30, 'PPT/视频': 50,
+    '文献综述/开题报告': 80, '数据分析': 80, '留学生作业': 80, '其他': 30,
+    'MATLAB 仿真': 120, '数学建模': 150, '单片机/嵌入式': 150,
+    '课程设计': 150, '金融/商科建模': 150,
+    '机器学习/深度学习': 200, '毕设辅导': 200, '毕设全套代写': 600, '普通论文写作与撰写': 15
+  };
+  var calcBtn = document.getElementById('calc-run');
+  var calcResult = document.getElementById('calc-result');
+  calcBtn.addEventListener('click', function () {
+    var svc = document.getElementById('c-service').value;
+    var base = CALC_BASE[svc] || 30;
+    var diff = parseFloat((document.querySelector('input[name="c-diff"]:checked') || {}).value || '1');
+    var rush = parseFloat((document.querySelector('input[name="c-rush"]:checked') || {}).value || '1');
+    var tier = parseFloat((document.querySelector('input[name="c-tier"]:checked') || {}).value || '1');
+    var words = parseInt(document.getElementById('c-words').value, 10);
+    var pages = parseInt(document.getElementById('c-pages').value, 10);
+    if (isNaN(words) || words < 0) words = 0;
+    if (isNaN(pages) || pages < 0) pages = 0;
+    var total = Math.round((base * diff + Math.ceil(words / 1000) * 15 + pages * 8) * rush * tier);
+    var floor = Math.round(((svc === '普通论文写作与撰写') ? 15 : 30) * tier);
+    if (total < floor) total = floor;
+    var deposit = Math.round(total * 0.5);
+    var balance = total - deposit;
+    calcResult.textContent = '';
+    var addCalcLine = function (label, value, strong) {
+      var p = document.createElement('p');
+      if (strong) {
+        var s = document.createElement('strong');
+        s.textContent = label;
+        p.appendChild(s);
+        p.appendChild(document.createTextNode(' ' + value));
+      } else {
+        p.textContent = label + ' ' + value;
+      }
+      calcResult.appendChild(p);
+    };
+    calcResult.className = 'calc-result';
+    addCalcLine('预估总价:', '¥' + total, true);
+    addCalcLine('定金 (50%):', '¥' + deposit);
+    addCalcLine('尾款:', '¥' + balance);
+    var note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = '预估价仅供参考，最终以人工报价为准。下单后先问清要求再确认报价；中途加范围重新报价。';
+    calcResult.appendChild(note);
   });
 })();
 </script>
