@@ -88,6 +88,7 @@ button.primary { background: var(--accent); color: #fff; border: none; border-ra
 button.primary:hover { background: var(--accent-dark); }
 button.ghost { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 14px; font-size: 14px; cursor: pointer; }
 .error { color: var(--red); font-size: 14px; margin-top: 8px; }
+.missing { background: #fffbeb; border: 1px solid #f59e0b; border-radius: var(--radius); padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
 .empty { color: var(--muted); padding: 20px 0; }
 footer { border-top: 1px solid var(--line); background: #fff; padding: 20px 16px 32px; font-size: 13px; color: var(--muted); }
 footer .footer-inner { max-width: var(--max-width); margin: 0 auto; }
@@ -143,3 +144,20 @@ pre.admin-pre { background: #f3f4f6; border: 1px solid var(--line); border-radiu
   .card { padding: 12px 14px; }
   .auth-bar { gap: 8px; }
 }
+
+/* 第 1 轮优化 (2026-12-09): 卡片悬停、推荐位高亮、接单转化、补缺样式 */
+.grid .card { transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
+.grid .card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(17, 24, 39, .10); border-color: #bfdbfe; }
+.grid .card.featured-card { border-color: #93c5fd; border-top: 3px solid var(--accent); }
+.entry-links a { transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
+.entry-links a:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(17, 24, 39, .10); }
+.entry-links a.featured { border-color: var(--accent); background: #eff6ff; }
+.entry-links a.featured strong { color: var(--accent-dark); }
+.calc-total { font-size: 22px; color: var(--accent); font-weight: 700; }
+.cta-order { display: inline-block; background: var(--accent); color: #fff; border-radius: var(--radius-sm); padding: 10px 22px; font-size: 15px; font-weight: 700; margin: 4px 0 12px; }
+.cta-order:hover { background: var(--accent-dark); color: #fff; text-decoration: none; }
+.key-redeem { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-sm); padding: 12px 14px; margin: 12px 0; }
+.key-redeem input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 14px; margin: 8px 0; box-sizing: border-box; }
+.deliverables-list { list-style: none; margin: 8px 0; padding: 0; }
+.deliverables-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+footer .footer-inner a { color: var(--muted); }

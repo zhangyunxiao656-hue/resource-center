@@ -8,12 +8,11 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<!-- 管理页模板 (2026-12-02, 管理入口隐藏):
-     本文件是原来嵌在 index.html 论坛 tab 里的管理后台, 整块移出来的独立页。
-     文件名和部署路径由小黑定, 命名规则: 不带 admin/manage/后台/管理这类一眼能猜到的词;
-     具体路径只记在小黑那边, 不要写进公开页面、公开文档、站点地图、robots.txt 和源码注释。
-     本页不挂任何公开导航和链接, 只能直接走隐藏路径打开; 管理功能本身不变。
-     管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。 -->
+<!-- 管理后台 (2026-12-05 账号化):
+     只有管理员账号能看能用。后端以 users.is_admin 为准, 未登录/普通用户一律拒绝;
+     本页只做入口控制, 不代替后端鉴权。管理员账号登录后自动进入, 无需再输 token;
+     token 输入框仅作备用 (站长持有管理 token, 账号异常时应急用)。
+     用户邮箱、IP、登录记录、订单信息只在这里查, 不公开。 -->
 <header>
   <div class="header-inner">
     <h1>免费资源中心</h1>
@@ -24,14 +23,49 @@
 <main>
   <div id="admin-panel" class="admin-panel">
     <h3>管理后台</h3>
-    <p class="muted">管理员凭证为站长持有的管理 token; 用户邮箱、IP、登录记录只在这里查, 不公开。</p>
-    <div class="toolbar">
-      <input type="password" id="admin-token" placeholder="管理员 token" aria-label="管理员 token">
-      <button class="ghost" id="admin-enter" type="button">进入管理</button>
+    <p class="muted" id="admin-who">正在确认管理员身份…</p>
+    <div class="toolbar" id="admin-token-bar">
+      <input type="password" id="admin-token" placeholder="管理员 token (备用)" aria-label="管理员 token">
+      <button class="ghost" id="admin-enter" type="button">用 token 进入</button>
       <button class="ghost" id="admin-exit" type="button">退出管理</button>
     </div>
     <p class="error" id="admin-error" hidden></p>
     <div id="admin-body" hidden>
+      <h4>总览</h4>
+      <div id="admin-stats"></div>
+      <div class="toolbar"><button class="ghost" id="admin-refresh-all" type="button">全部刷新</button></div>
+      <h4>订单</h4>
+      <div class="toolbar">
+        <select id="admin-order-status" aria-label="按状态筛选订单">
+          <option value="">全部状态</option>
+          <option value="pending_clarify">待问清要求</option>
+          <option value="clarified">要求已确认</option>
+          <option value="quoted">已报价</option>
+          <option value="deposit_pending">待付定金</option>
+          <option value="deposit_paid">已付定金</option>
+          <option value="in_progress">制作中</option>
+          <option value="sample_ready">小样已出/待付尾款</option>
+          <option value="balance_paid">已付尾款</option>
+          <option value="in_review">待交付核验</option>
+          <option value="delivered">已交付</option>
+          <option value="revising">修改中</option>
+          <option value="done">已完成</option>
+          <option value="rejected">不接</option>
+        </select>
+        <button class="ghost" id="admin-order-btn" type="button">刷新订单</button>
+      </div>
+      <div id="admin-orders"></div>
+      <h4>反馈 / 售后</h4>
+      <div class="toolbar">
+        <select id="admin-feedback-status" aria-label="按状态筛选反馈">
+          <option value="">全部状态</option>
+          <option value="open">待处理</option>
+          <option value="handling">处理中</option>
+          <option value="resolved">已解决</option>
+        </select>
+        <button class="ghost" id="admin-feedback-btn" type="button">刷新反馈</button>
+      </div>
+      <div id="admin-feedback"></div>
       <h4>查用户</h4>
       <div class="toolbar">
         <input type="search" id="admin-user-search" placeholder="用户名 / 邮箱 / IP…" aria-label="查用户">
@@ -58,11 +92,20 @@
 </main>
 
 <script>
-/* 管理页脚本: 从原来 app.js 里的管理后台逻辑原样移出, 接口与鉴权方式不变。
-   后端管理接口仍需校验管理员 token/角色(待小黑确认实际文件路径与鉴权实现位置),
-   未登录或普通用户一律拒绝; 本页只做入口隐藏, 不代替后端鉴权。 */
+/* 管理页脚本 (2026-12-05 账号化):
+   鉴权: 优先用登录账号 (localStorage rp_token, /api/auth/me 判 is_admin);
+   未登录/非管理员时可用管理 token (sessionStorage rp_admin_token) 备用进入。
+   管理接口同时发 Authorization 与 X-Admin-Token, 后端任一通过即可。 */
 (function () {
   'use strict';
+  var ORDER_STATUSES = [
+    ['pending_clarify', '待问清要求'], ['clarified', '要求已确认'],
+    ['quoted', '已报价'], ['deposit_pending', '待付定金'],
+    ['deposit_paid', '已付定金'], ['in_progress', '制作中'],
+    ['sample_ready', '小样已出/待付尾款'], ['balance_paid', '已付尾款'],
+    ['in_review', '待交付核验'], ['delivered', '已交付'],
+    ['revising', '修改中'], ['done', '已完成'], ['rejected', '不接']
+  ];
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -74,7 +117,12 @@
     var d = new Date(typeof ts === 'number' ? ts * 1000 : ts);
     if (isNaN(d.getTime())) return String(ts);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0');
+      String(d.getDate()).padStart(2, '0') + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function fmtMoney(cents) {
+    if (cents === null || cents === undefined) return '';
+    return '¥' + (cents / 100).toFixed(2);
   }
   function emptyMsg(container, text) {
     container.textContent = '';
@@ -85,9 +133,15 @@
     p.hidden = false; p.textContent = msg;
   }
   function hideFormError(id) { document.getElementById(id).hidden = true; }
+  function getToken() { try { return localStorage.getItem('rp_token') || ''; } catch (e) { return ''; } }
   function getAdminToken() { try { return sessionStorage.getItem('rp_admin_token') || ''; } catch (e) { return ''; } }
   function adminHeaders() {
-    return { 'Content-Type': 'application/json', 'X-Admin-Token': getAdminToken() };
+    var h = { 'Content-Type': 'application/json' };
+    var t = getToken();
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    var at = getAdminToken();
+    if (at) h['X-Admin-Token'] = at;
+    return h;
   }
   function apiAdmin(url, opts) {
     opts = opts || {};
@@ -111,143 +165,302 @@
     });
     box.appendChild(tbl);
   }
-function renderUsers(users) {
-
-  var box = document.getElementById('admin-users');
-
-  box.textContent = '';
-
-  if (!users.length) { emptyMsg(box, '没有符合条件的用户。'); return; }
-
-  users.forEach(function (u) {
-
-    var card = el('div', 'card admin-user');
-
-    card.appendChild(el('h3', null, u.username + (u.is_banned ? ' [已封禁]' : '') + (u.is_verified ? '' : ' [未验证]')));
-
-    renderKV(card, {
-
-      id: u.id, 邮箱: u.email, 注册IP: (u.register_ip || '') + (u.register_xff ? ' (XFF ' + u.register_xff + ')' : ''),
-
-      最近登录IP: (u.last_login_ip || '') + (u.last_login_xff ? ' (XFF ' + u.last_login_xff + ')' : ''),
-
-      发帖: u.thread_count + ' / 回帖: ' + u.reply_count,
-
-      注册时间: fmtTime(u.created_at)
-
-    });
-
-    var bar = el('div', 'toolbar');
-
-    var bBan = el('button', 'ghost', u.is_banned ? '解封' : '封禁');
-
-    bBan.addEventListener('click', function () {
-
-      apiAdmin('/api/admin/users/' + u.id + (u.is_banned ? '/unban' : '/ban'), { method: 'POST' })
-
-        .then(function () { loadAdminUsers(); })
-
-        .catch(function (err) { showFormError('admin-error', err.message); });
-
-    });
-
-    bar.appendChild(bBan);
-
-    if (!u.is_verified) {
-
-      var bVer = el('button', 'ghost', '管理员核验邮箱');
-
-      bVer.addEventListener('click', function () {
-
-        apiAdmin('/api/admin/users/' + u.id + '/verify', { method: 'POST' })
-
-          .then(function () { loadAdminUsers(); })
-
-          .catch(function (err) { showFormError('admin-error', err.message); });
-
+  function setAuthed(who) {
+    document.getElementById('admin-who').textContent = who;
+    document.getElementById('admin-body').hidden = false;
+    document.getElementById('admin-token-bar').hidden = true;
+    hideFormError('admin-error');
+    loadAll();
+  }
+  function setDenied(msg) {
+    document.getElementById('admin-who').textContent = msg;
+    document.getElementById('admin-body').hidden = true;
+    showFormError('admin-error', '无管理员权限: 仅管理员账号可见本页。请先用管理员账号登录, 或输入管理 token。');
+  }
+  function loadAll() {
+    loadAdminStats();
+    loadAdminOrders();
+    loadAdminFeedback();
+    loadAdminUsers();
+  }
+  function loadAdminStats() {
+    var box = document.getElementById('admin-stats');
+    apiAdmin('/api/admin/orders?limit=200').then(function (orders) {
+      var byStatus = {};
+      var totalYuan = 0;
+      orders.forEach(function (o) {
+        byStatus[o.status_label || o.status] = (byStatus[o.status_label || o.status] || 0) + 1;
+        totalYuan += (o.total_amount || 0) / 100;
       });
-
-      bar.appendChild(bVer);
-
-    }
-
-    var bDetail = el('button', 'ghost', '详情 (登录记录/发帖)');
-
-    bDetail.addEventListener('click', function () {
-
-      apiAdmin('/api/admin/users/' + u.id).then(function (d) {
-
-        var pre = el('pre', 'admin-pre', JSON.stringify(d, null, 2));
-
-        card.appendChild(pre);
-
-      }).catch(function (err) { showFormError('admin-error', err.message); });
-
+      var parts = ['订单总数: ' + orders.length, '总金额: ¥' + totalYuan.toFixed(2)];
+      Object.keys(byStatus).forEach(function (k) { parts.push(k + ': ' + byStatus[k]); });
+      box.textContent = '';
+      box.appendChild(el('p', 'muted', parts.join(' | ')));
+    }).catch(function (err) { box.textContent = ''; box.appendChild(el('p', 'empty', '总览加载失败: ' + err.message)); });
+  }
+  // 缺失信息 (2026-12-05 用户定: 缺的信息直接在订单对应位置显现出来):
+  // 每单按作业类型算哪些关键字段空着, 显示在订单卡片顶部, 管理员一眼看到缺什么。
+  var PAPER_TYPES = ['普通论文写作与撰写', '文献综述/开题报告', '实验报告', '毕设全套代写',
+    '查重/降重/润色', '留学生作业', '翻译/英语', '简历/求职材料', '毕设辅导'];
+  var PAGE_TYPES = ['PPT/视频', '平面设计', '视频剪辑/动画'];
+  var TECH_TYPES = ['MATLAB 仿真', '数学建模', '单片机/嵌入式', '机器学习/深度学习',
+    '虚幻引擎 (UE) 制作', 'Unity 游戏开发', 'CAD 制图', '电路仿真/PCB',
+    '网站/小程序开发', '数据分析', '金融/商科建模', '课程设计'];
+  function missingInfo(o) {
+    var miss = [];
+    if (!o.school) miss.push('学校未填');
+    if (PAPER_TYPES.indexOf(o.service_type) !== -1 && !o.words) miss.push('字数未填');
+    if (PAGE_TYPES.indexOf(o.service_type) !== -1 && !o.pages) miss.push('页数未填');
+    if (!o.deadline) miss.push('截止未填');
+    if (!o.file_count) miss.push('未传文件');
+    if (TECH_TYPES.indexOf(o.service_type) !== -1 && !o.software_version) miss.push('软件版本未填');
+    return miss;
+  }
+  function renderOrders(orders) {
+    var box = document.getElementById('admin-orders');
+    box.textContent = '';
+    if (!orders.length) { emptyMsg(box, '没有符合条件的订单。'); return; }
+    orders.forEach(function (o) {
+      var card = el('div', 'card admin-order');
+      card.appendChild(el('h3', null, o.order_id + ' — ' + (o.subject || '') + ' [' + (o.status_label || o.status) + ']'));
+      var miss = missingInfo(o);
+      if (miss.length) {
+        card.appendChild(el('div', 'missing', '缺失信息：' + miss.join('、') + '（请联系客户补齐再动手）'));
+      }
+      renderKV(card, {
+        类型: o.type + ' / ' + (o.service_type || '') + ' / ' + (o.tier || ''),
+        学校: o.school || '', 截止: o.deadline || '',
+        字数: o.words ? o.words + ' 字' : '', 页数: o.pages ? o.pages + ' 页' : '',
+        文件: o.file_count ? (o.file_name || '') + '（共 ' + o.file_count + ' 个）' : '未传',
+        软件版本: o.software_version || '',
+        总价: fmtMoney(o.total_amount), 定金: fmtMoney(o.deposit_amount), 尾款: fmtMoney(o.balance_amount),
+        联系方式: o.contact || '', 要求: o.requirements || '',
+        备注: o.notes || '', 防撞提示: o.collision_note || '',
+        下单时间: fmtTime(o.created_at), 修改次数: o.revision_count
+      });
+      var bar = el('div', 'toolbar');
+      var sel = document.createElement('select');
+      sel.setAttribute('aria-label', '改订单状态');
+      ORDER_STATUSES.forEach(function (pair) {
+        var op = document.createElement('option');
+        op.value = pair[0]; op.textContent = pair[1];
+        if (pair[0] === o.status) op.selected = true;
+        sel.appendChild(op);
+      });
+      var note = document.createElement('input');
+      note.type = 'text'; note.placeholder = '状态备注 (可选, 客户可见)';
+      note.setAttribute('aria-label', '状态备注');
+      var btn = el('button', 'ghost', '改状态');
+      btn.addEventListener('click', function () {
+        hideFormError('admin-error');
+        apiAdmin('/api/admin/orders/' + encodeURIComponent(o.order_id) + '/status', {
+          method: 'POST',
+          body: JSON.stringify({ status: sel.value, note: note.value.trim() })
+        }).then(function () { loadAdminOrders(); loadAdminStats(); })
+          .catch(function (err) { showFormError('admin-error', err.message); });
+      });
+      bar.appendChild(sel); bar.appendChild(note); bar.appendChild(btn);
+      card.appendChild(bar);
+      /* 上传成品 (2026-12-05 成品交付): 初稿/终稿挂到订单上, 客户查进度时可下载 */
+      var dbar = el('div', 'toolbar');
+      var dfile = document.createElement('input');
+      dfile.type = 'file';
+      dfile.setAttribute('aria-label', '成品文件');
+      var dbtn = el('button', 'ghost', '上传成品');
+      var dmsg = el('span', null, '');
+      dbtn.addEventListener('click', function () {
+        hideFormError('admin-error');
+        if (!dfile.files || !dfile.files.length) { dmsg.textContent = '请先选一个成品文件'; return; }
+        var fd = new FormData();
+        fd.append('file', dfile.files[0]);
+        var h = adminHeaders();
+        delete h['Content-Type'];
+        dmsg.textContent = '上传中……';
+        fetch('/api/admin/orders/' + encodeURIComponent(o.order_id) + '/deliverable', {
+          method: 'POST', headers: h, body: fd
+        }).then(function (r) {
+          if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) {
+            throw new Error(j.detail || ('HTTP ' + r.status));
+          });
+          return r.json();
+        }).then(function (j) {
+          dmsg.textContent = '已上传: ' + j.original_name + '（订单已改为小样已出，客户可下载）';
+          loadAdminOrders(); loadAdminStats();
+        }).catch(function (err) { dmsg.textContent = ''; showFormError('admin-error', err.message); });
+      });
+      dbar.appendChild(dfile); dbar.appendChild(dbtn); dbar.appendChild(dmsg);
+      card.appendChild(dbar);
+      box.appendChild(card);
     });
-
-    bar.appendChild(bDetail);
-
-    card.appendChild(bar);
-
-    box.appendChild(card);
-
+  }
+  function loadAdminOrders() {
+    hideFormError('admin-error');
+    var st = document.getElementById('admin-order-status').value;
+    apiAdmin('/api/admin/orders?limit=100' + (st ? '&status=' + encodeURIComponent(st) : ''))
+      .then(renderOrders)
+      .catch(function (err) { showFormError('admin-error', '订单加载失败: ' + err.message); });
+  }
+  function renderFeedback(rows) {
+    var box = document.getElementById('admin-feedback');
+    box.textContent = '';
+    if (!rows.length) { emptyMsg(box, '没有符合条件的反馈。'); return; }
+    rows.forEach(function (f) {
+      var card = el('div', 'card admin-feedback');
+      card.appendChild(el('h3', null, '订单 ' + (f.order_id || '') + ' — ' + (f.category || '') + ' [' + (f.status_label || f.status) + ']'));
+      renderKV(card, {
+        内容: f.content || '', 联系方式: f.contact || '',
+        处理记录: f.response || '', 提交时间: fmtTime(f.created_at)
+      });
+      var bar = el('div', 'toolbar');
+      var sel = document.createElement('select');
+      sel.setAttribute('aria-label', '改反馈状态');
+      [['handling', '处理中'], ['resolved', '已解决']].forEach(function (pair) {
+        var op = document.createElement('option');
+        op.value = pair[0]; op.textContent = pair[1];
+        if (pair[0] === f.status) op.selected = true;
+        sel.appendChild(op);
+      });
+      var resp = document.createElement('input');
+      resp.type = 'text'; resp.placeholder = '处理记录 (仅后台可见)';
+      resp.value = f.response || '';
+      resp.setAttribute('aria-label', '处理记录');
+      var btn = el('button', 'ghost', '保存处理');
+      btn.addEventListener('click', function () {
+        hideFormError('admin-error');
+        apiAdmin('/api/admin/feedback/' + f.feedback_id + '/resolve', {
+          method: 'POST',
+          body: JSON.stringify({ status: sel.value, response: resp.value.trim() })
+        }).then(function () { loadAdminFeedback(); })
+          .catch(function (err) { showFormError('admin-error', err.message); });
+      });
+      bar.appendChild(sel); bar.appendChild(resp); bar.appendChild(btn);
+      card.appendChild(bar);
+      box.appendChild(card);
+    });
+  }
+  function loadAdminFeedback() {
+    hideFormError('admin-error');
+    var st = document.getElementById('admin-feedback-status').value;
+    apiAdmin('/api/admin/feedback?limit=100' + (st ? '&status=' + encodeURIComponent(st) : ''))
+      .then(renderFeedback)
+      .catch(function (err) { showFormError('admin-error', '反馈加载失败: ' + err.message); });
+  }
+  function renderUsers(users) {
+    var box = document.getElementById('admin-users');
+    box.textContent = '';
+    if (!users.length) { emptyMsg(box, '没有符合条件的用户。'); return; }
+    users.forEach(function (u) {
+      var card = el('div', 'card admin-user');
+      card.appendChild(el('h3', null, u.username + (u.is_banned ? ' [已封禁]' : '') + (u.is_verified ? '' : ' [未验证]') + (u.is_admin ? ' [管理员]' : '')));
+      renderKV(card, {
+        id: u.id, 邮箱: u.email, 注册IP: (u.register_ip || '') + (u.register_xff ? ' (XFF ' + u.register_xff + ')' : ''),
+        最近登录IP: (u.last_login_ip || '') + (u.last_login_xff ? ' (XFF ' + u.last_login_xff + ')' : ''),
+        发帖: u.thread_count + ' / 回帖: ' + u.reply_count,
+        注册时间: fmtTime(u.created_at)
+      });
+      var bar = el('div', 'toolbar');
+      var bBan = el('button', 'ghost', u.is_banned ? '解封' : '封禁');
+      bBan.addEventListener('click', function () {
+        apiAdmin('/api/admin/users/' + u.id + (u.is_banned ? '/unban' : '/ban'), { method: 'POST' })
+          .then(function () { loadAdminUsers(); })
+          .catch(function (err) { showFormError('admin-error', err.message); });
+      });
+      bar.appendChild(bBan);
+      if (!u.is_verified) {
+        var bVer = el('button', 'ghost', '管理员核验邮箱');
+        bVer.addEventListener('click', function () {
+          apiAdmin('/api/admin/users/' + u.id + '/verify', { method: 'POST' })
+            .then(function () { loadAdminUsers(); })
+            .catch(function (err) { showFormError('admin-error', err.message); });
+        });
+        bar.appendChild(bVer);
+      }
+      var bDetail = el('button', 'ghost', '详情 (登录记录/发帖)');
+      bDetail.addEventListener('click', function () {
+        apiAdmin('/api/admin/users/' + u.id).then(function (d) {
+          var pre = el('pre', 'admin-pre', JSON.stringify(d, null, 2));
+          card.appendChild(pre);
+        }).catch(function (err) { showFormError('admin-error', err.message); });
+      });
+      bar.appendChild(bDetail);
+      card.appendChild(bar);
+      box.appendChild(card);
+    });
+  }
+  function loadAdminUsers() {
+    hideFormError('admin-error');
+    var q = document.getElementById('admin-user-search').value.trim();
+    apiAdmin('/api/admin/users' + (q ? '?search=' + encodeURIComponent(q) : ''))
+      .then(renderUsers)
+      .catch(function (err) { showFormError('admin-error', '管理接口失败: ' + err.message); });
+  }
+  /* 入口: 先用登录账号判管理员, 不是管理员再试 token */
+  function tryAccountAuth() {
+    var t = getToken();
+    if (!t) { setDenied('未登录。'); return; }
+    fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + t } }).then(function (r) {
+      if (!r.ok) throw new Error('登录已过期');
+      return r.json();
+    }).then(function (u) {
+      if (u && u.is_admin) { setAuthed('已登录为管理员: ' + u.username); }
+      else { setDenied('当前账号不是管理员。'); }
+    }).catch(function () { setDenied('登录状态无效。'); });
+  }
+  function tryTokenAuth() {
+    var at = getAdminToken();
+    if (!at) { showFormError('admin-error', '请先输入管理 token。'); return; }
+    apiAdmin('/api/admin/users?limit=1').then(function () {
+      setAuthed('已用管理 token 进入 (备用方式)。');
+    }).catch(function (err) { showFormError('admin-error', 'token 无效: ' + err.message); });
+  }
+  document.getElementById('admin-enter').addEventListener('click', function () {
+    try { sessionStorage.setItem('rp_admin_token', document.getElementById('admin-token').value); } catch (e) {}
+    tryTokenAuth();
   });
-
-}
-
-function loadAdminUsers() {
-
-  hideFormError('admin-error');
-
-  var q = document.getElementById('admin-user-search').value.trim();
-
-  apiAdmin('/api/admin/users' + (q ? '?search=' + encodeURIComponent(q) : ''))
-
-    .then(renderUsers)
-
-    .catch(function (err) { showFormError('admin-error', '管理接口失败: ' + err.message); });
-
-}
-document.getElementById('admin-enter').addEventListener('click', function () {
-  try { sessionStorage.setItem('rp_admin_token', document.getElementById('admin-token').value); } catch (e) {}
-  document.getElementById('admin-body').hidden = false;
-  loadAdminUsers();
-});
-document.getElementById('admin-exit').addEventListener('click', function () {
-  try { sessionStorage.removeItem('rp_admin_token'); } catch (e) {}
-  document.getElementById('admin-token').value = '';
-  document.getElementById('admin-body').hidden = true;
-});
-document.getElementById('admin-user-search-btn').addEventListener('click', loadAdminUsers);
-document.getElementById('admin-ip-btn').addEventListener('click', function () {
-  hideFormError('admin-error');
-  var ip = document.getElementById('admin-ip').value.trim();
-  if (!ip) { showFormError('admin-error', '请先输入 IP。'); return; }
-  apiAdmin('/api/admin/by-ip?ip=' + encodeURIComponent(ip)).then(function (d) {
-    var box = document.getElementById('admin-ip-result');
-    box.textContent = '';
-    box.appendChild(el('pre', 'admin-pre', JSON.stringify(d, null, 2)));
-  }).catch(function (err) { showFormError('admin-error', err.message); });
-});
-document.getElementById('admin-crawler-btn').addEventListener('click', function () {
-  hideFormError('admin-error');
-  apiAdmin('/api/admin/crawler-logs?limit=100').then(function (rows) {
-    var box = document.getElementById('admin-crawlers');
-    box.textContent = '';
-    if (!rows.length) { emptyMsg(box, '暂无 AI 爬虫访问记录。'); return; }
-    box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
-  }).catch(function (err) { showFormError('admin-error', err.message); });
-});
-document.getElementById('admin-log-btn').addEventListener('click', function () {
-  hideFormError('admin-error');
-  var ip = document.getElementById('admin-log-ip').value.trim();
-  apiAdmin('/api/admin/access-logs?limit=100' + (ip ? '&ip=' + encodeURIComponent(ip) : '')).then(function (rows) {
-    var box = document.getElementById('admin-logs');
-    box.textContent = '';
-    if (!rows.length) { emptyMsg(box, '暂无访问记录。'); return; }
-    box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
-  }).catch(function (err) { showFormError('admin-error', err.message); });
-});
+  document.getElementById('admin-exit').addEventListener('click', function () {
+    try { sessionStorage.removeItem('rp_admin_token'); } catch (e) {}
+    try { localStorage.removeItem('rp_token'); localStorage.removeItem('rp_user'); } catch (e) {}
+    document.getElementById('admin-token').value = '';
+    document.getElementById('admin-body').hidden = true;
+    document.getElementById('admin-token-bar').hidden = false;
+    document.getElementById('admin-who').textContent = '已退出。';
+  });
+  document.getElementById('admin-refresh-all').addEventListener('click', loadAll);
+  document.getElementById('admin-order-btn').addEventListener('click', loadAdminOrders);
+  document.getElementById('admin-order-status').addEventListener('change', loadAdminOrders);
+  document.getElementById('admin-feedback-btn').addEventListener('click', loadAdminFeedback);
+  document.getElementById('admin-feedback-status').addEventListener('change', loadAdminFeedback);
+  document.getElementById('admin-user-search-btn').addEventListener('click', loadAdminUsers);
+  document.getElementById('admin-ip-btn').addEventListener('click', function () {
+    hideFormError('admin-error');
+    var ip = document.getElementById('admin-ip').value.trim();
+    if (!ip) { showFormError('admin-error', '请先输入 IP。'); return; }
+    apiAdmin('/api/admin/by-ip?ip=' + encodeURIComponent(ip)).then(function (d) {
+      var box = document.getElementById('admin-ip-result');
+      box.textContent = '';
+      box.appendChild(el('pre', 'admin-pre', JSON.stringify(d, null, 2)));
+    }).catch(function (err) { showFormError('admin-error', err.message); });
+  });
+  document.getElementById('admin-crawler-btn').addEventListener('click', function () {
+    hideFormError('admin-error');
+    apiAdmin('/api/admin/crawler-logs?limit=100').then(function (rows) {
+      var box = document.getElementById('admin-crawlers');
+      box.textContent = '';
+      if (!rows.length) { emptyMsg(box, '暂无 AI 爬虫访问记录。'); return; }
+      box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
+    }).catch(function (err) { showFormError('admin-error', err.message); });
+  });
+  document.getElementById('admin-log-btn').addEventListener('click', function () {
+    hideFormError('admin-error');
+    var ip = document.getElementById('admin-log-ip').value.trim();
+    apiAdmin('/api/admin/access-logs?limit=100' + (ip ? '&ip=' + encodeURIComponent(ip) : '')).then(function (rows) {
+      var box = document.getElementById('admin-logs');
+      box.textContent = '';
+      if (!rows.length) { emptyMsg(box, '暂无访问记录。'); return; }
+      box.appendChild(el('pre', 'admin-pre', JSON.stringify(rows, null, 2)));
+    }).catch(function (err) { showFormError('admin-error', err.message); });
+  });
+  tryAccountAuth();
 })();
 </script>
 </body>

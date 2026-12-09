@@ -35,6 +35,7 @@ from pathlib import Path
 
 import bcrypt
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, field_validator
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -71,7 +72,10 @@ ORDER_TYPES = ["理工", "计算机", "经管", "医学", "法学", "文科", "�
 ORDER_SERVICE_TYPES = ["课程作业", "课程设计", "数据分析", "MATLAB 仿真", "数学建模",
                        "单片机/嵌入式", "机器学习/深度学习", "实验报告", "文献综述/开题报告",
                        "查重/降重/润色", "PPT/视频", "金融/商科建模", "毕设辅导",
-                       "毕设全套代写", "普通论文写作与撰写", "留学生作业", "其他"]
+                       "毕设全套代写", "普通论文写作与撰写", "留学生作业",
+                       "虚幻引擎 (UE) 制作", "3D 建模", "Unity 游戏开发", "网站/小程序开发",
+                       "CAD 制图", "平面设计", "视频剪辑/动画", "电路仿真/PCB",
+                       "翻译/英语", "简历/求职材料", "其他"]
 # 服务档位 (2026-12-03 用户定低中高端): 经济版 ×1.0、标准版 ×1.5 (主推)、尊享版 ×2.0;
 # 档位最低价随档位系数走 (经济版 ¥30/普通论文 ¥15、标准版 ¥45/¥23、尊享版 ¥60/¥30);
 # 免费修改次数: 经济版 1 次、标准版 3 次、尊享版 5 次 (与 orders.html 档位说明同步)。
@@ -184,6 +188,7 @@ def init_db():
                 password_hash TEXT NOT NULL,
                 is_verified INTEGER NOT NULL DEFAULT 0,
                 is_banned INTEGER NOT NULL DEFAULT 0,
+                is_admin INTEGER NOT NULL DEFAULT 0,
                 register_ip TEXT,
                 register_xff TEXT,
                 last_login_ip TEXT,
@@ -285,6 +290,18 @@ def init_db():
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS payment_keys (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL UNIQUE,
+                order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                amount_cents INTEGER NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'deposit',
+                status TEXT NOT NULL DEFAULT 'unused',
+                created_at INTEGER NOT NULL,
+                used_at INTEGER NOT NULL DEFAULT 0,
+                used_by_order TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_payment_keys_order ON payment_keys(order_id, kind, status);
             CREATE INDEX IF NOT EXISTS idx_threads_created ON threads(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_replies_thread ON replies(thread_id, created_at ASC);
             CREATE INDEX IF NOT EXISTS idx_access_created ON access_logs(created_at DESC);
@@ -312,6 +329,15 @@ def init_db():
         _add_column(conn, "orders", "final_paid_at INTEGER NOT NULL DEFAULT 0")
         _add_column(conn, "orders", "sample_delivered_at INTEGER NOT NULL DEFAULT 0")
         _add_column(conn, "orders", "collision_note TEXT NOT NULL DEFAULT ''")
+        # 老库升级: 用户表补管理员角色列 (2026-12-05 管理后台账号化)
+        _add_column(conn, "users", "is_admin INTEGER NOT NULL DEFAULT 0")
+        # 老库升级: 订单表补字数/页数列 (2026-12-05 缺失信息显现: 前台计算器用的字数/页数要存下来,
+        # 管理后台才能在对应位置显示“缺失信息”)
+        _add_column(conn, "orders", "words INTEGER NOT NULL DEFAULT 0")
+        _add_column(conn, "orders", "pages INTEGER NOT NULL DEFAULT 0")
+        # 老库升级: 订单文件表补类型列 (2026-12-05 成品交付: 区分客户上传的要求文件
+        # requirement 与管理员上传的成品文件 deliverable, 客户查进度时可下载成品)
+        _add_column(conn, "order_files", "kind TEXT NOT NULL DEFAULT 'requirement'")
         conn.commit()
         count = conn.execute("SELECT COUNT(*) FROM threads").fetchone()[0]
         if count == 0:
@@ -457,6 +483,20 @@ def get_current_user(request: Request):
         conn.close()
 
 
+def _contact_suffix(contact: str) -> str:
+    """下单联系方式的后四位校验码 (2026-12-05 成品下载加严): 手机号取后 4 位数字;
+    邮箱取 @ 前部分的后 4 位; 微信号/QQ 取后 4 位字符. 返回 '' 表示无法生成 (不校验)."""
+    c = (contact or "").strip()
+    if not c:
+        return ""
+    if re.fullmatch(r"1\d{10}", c):
+        return c[-4:]
+    if "@" in c:
+        local = c.split("@", 1)[0]
+        return local[-4:] if len(local) >= 4 else local
+    return c[-4:] if len(c) >= 4 else c
+
+
 def check_forbidden(text: str):
     lowered = text.lower()
     for bad in FORBIDDEN_SUBSTRINGS:
@@ -481,11 +521,36 @@ def check_rate_limit(request: Request):
         raise HTTPException(status_code=429, detail="发帖太频繁, 请 10 分钟后再试")
 
 
-def require_admin(x_admin_token: str | None):
-    if not ADMIN_TOKEN:
-        raise HTTPException(status_code=403, detail="未配置管理员 token, 删除/管理接口不可用")
-    if x_admin_token != ADMIN_TOKEN:
-        raise HTTPException(status_code=403, detail="管理员 token 不正确")
+def _admin_user_from_session(request):
+    """从 Bearer 会话里取管理员用户; 不是管理员会话返回 None (不抛错)."""
+    auth = request.headers.get("authorization") or ""
+    if not auth.startswith("Bearer "):
+        return None
+    token = auth[7:].strip()
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id"
+            " WHERE s.token_hash = ? AND s.expires_at > ?",
+            (hashlib.sha256(token.encode()).hexdigest(), int(time.time())),
+        ).fetchone()
+        if row is None or row["is_banned"] or not row["is_verified"]:
+            return None
+        is_admin = row["is_admin"] if "is_admin" in row.keys() else 0
+        return row if is_admin else None
+    finally:
+        conn.close()
+
+
+def require_admin(request, x_admin_token: str | None):
+    """管理员鉴权 (2026-12-05 账号化): 以下任一通过即可.
+    方式一: X-Admin-Token (站长持有, 兼容旧入口);
+    方式二: 登录账号本身是管理员 (users.is_admin=1 的有效会话)."""
+    if ADMIN_TOKEN and x_admin_token == ADMIN_TOKEN:
+        return
+    if _admin_user_from_session(request) is not None:
+        return
+    raise HTTPException(status_code=403, detail="需要管理员权限")
 
 
 def hash_password(pw: str) -> str:
@@ -745,6 +810,7 @@ def login(payload: LoginIn, request: Request):
         )
         conn.commit()
         return {"token": token, "username": user["username"],
+                "is_admin": bool(user["is_admin"]) if "is_admin" in user.keys() else False,
                 "expires_at": now + SESSION_TTL}
     finally:
         conn.close()
@@ -768,7 +834,8 @@ def logout(request: Request):
 def me(request: Request):
     user = get_current_user(request)
     return {"id": user["id"], "username": user["username"], "email": user["email"],
-            "is_verified": bool(user["is_verified"]), "created_at": user["created_at"]}
+            "is_verified": bool(user["is_verified"]), "created_at": user["created_at"],
+            "is_admin": bool(user["is_admin"]) if "is_admin" in user.keys() else False}
 
 
 # ---------- 论坛 (读公开, 写须登录) ----------
@@ -875,8 +942,8 @@ def create_reply(thread_id: int, payload: ReplyCreate, request: Request):
 
 
 @app.delete("/api/threads/{thread_id}")
-def delete_thread(thread_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def delete_thread(thread_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         cur = conn.execute("DELETE FROM threads WHERE id = ?", (thread_id,))
@@ -889,8 +956,8 @@ def delete_thread(thread_id: int, x_admin_token: str | None = Header(default=Non
 
 
 @app.delete("/api/replies/{reply_id}")
-def delete_reply(reply_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def delete_reply(reply_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         cur = conn.execute("DELETE FROM replies WHERE id = ?", (reply_id,))
@@ -924,6 +991,8 @@ async def create_order(
     deadline: str = Form(default=""),
     contact: str = Form(...),
     notes: str = Form(default=""),
+    words: str = Form(default=""),
+    pages: str = Form(default=""),
     file: UploadFile | None = File(default=None),
 ):
     remote, xff = client_ips(request)
@@ -938,6 +1007,8 @@ async def create_order(
     contact = (contact or "").strip()
     notes = (notes or "").strip()
     deadline = (deadline or "").strip()
+    words = max(0, int(words) if str(words or "").strip().lstrip("-").isdigit() else 0)
+    pages = max(0, int(pages) if str(pages or "").strip().lstrip("-").isdigit() else 0)
     if not (2 <= len(subject) <= 50):
         raise HTTPException(status_code=400, detail="科目需 2-50 字")
     if type not in ORDER_TYPES:
@@ -1012,10 +1083,11 @@ async def create_order(
             "INSERT INTO orders (id, subject, type, service_type, tier, software_version,"
             " school, total_amount, deposit_amount, balance_amount, collision_note,"
             " requirements, deadline, contact,"
-            " notes, status, revision_count, price_note, ip, xff, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?)",
+            " notes, status, revision_count, price_note, ip, xff, created_at, updated_at,"
+            " words, pages)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?, ?, ?)",
             (oid, subject, type, service_type, tier, software_version, school, collision_note,
-             requirements, deadline, contact, notes, remote, xff, now, now),
+             requirements, deadline, contact, notes, remote, xff, now, now, words, pages),
         )
         if content:
             conn.execute(
@@ -1045,7 +1117,12 @@ def get_order(order_id: str):
             raise HTTPException(status_code=404, detail="订单不存在")
         files = conn.execute(
             "SELECT original_name, size, created_at FROM order_files"
-            " WHERE order_id = ? ORDER BY id ASC",
+            " WHERE order_id = ? AND kind = 'requirement' ORDER BY id ASC",
+            (order_id,),
+        ).fetchall()
+        deliverables = conn.execute(
+            "SELECT stored_name, original_name, size, created_at FROM order_files"
+            " WHERE order_id = ? AND kind = 'deliverable' ORDER BY id ASC",
             (order_id,),
         ).fetchall()
         events = conn.execute(
@@ -1073,9 +1150,104 @@ def get_order(order_id: str):
             "created_at": row["created_at"], "updated_at": row["updated_at"],
             "files": [{"name": f["original_name"], "size": f["size"],
                        "created_at": f["created_at"]} for f in files],
+            "deliverables": [{"name": d["original_name"], "size": d["size"],
+                              "created_at": d["created_at"],
+                              "url": f"/api/orders/{order_id}/deliverables/{d['stored_name']}"}
+                             for d in deliverables],
             "events": [{"status": e["status"], "note": e["note"],
                         "created_at": e["created_at"]} for e in events],
         }
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/orders/{order_id}/deliverable", status_code=201)
+async def admin_upload_deliverable(order_id: str, request: Request,
+                                   x_admin_token: str | None = Header(default=None),
+                                   file: UploadFile = File(...)):
+    """管理后台上传成品文件 (2026-12-05 成品交付): 管理员把做好的成品 (初稿/终稿)
+    挂到订单上, 客户查进度时可直接下载, 不再经站长手动转发.
+    文件存 order_uploads/{oid}_d{N}{ext}, order_files 记 kind='deliverable';
+    上传后订单自动改为 sample_ready (小样已出) 并打时间戳, 记一条 order_events.
+    只认管理员 (X-Admin-Token 或管理员会话)."""
+    require_admin(request, x_admin_token)
+    if not file or not file.filename:
+        raise HTTPException(status_code=400, detail="请选一个成品文件")
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ORDER_FILE_EXTS:
+        raise HTTPException(status_code=400, detail=f"不支持的文件类型 {ext}")
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(status_code=400, detail="上传的文件是空的")
+    if len(content) > ORDER_MAX_FILE_BYTES:
+        raise HTTPException(status_code=400, detail="单个文件不能超过 50MB")
+    now = int(time.time())
+    ORDER_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="订单不存在")
+        n = conn.execute(
+            "SELECT COUNT(*) FROM order_files WHERE order_id = ? AND kind = 'deliverable'",
+            (order_id,)).fetchone()[0]
+        safe_name = f"{order_id}_d{n + 1}{ext}"
+        (ORDER_UPLOAD_DIR / safe_name).write_bytes(content)
+        conn.execute(
+            "INSERT INTO order_files (order_id, stored_name, original_name, size, created_at, kind)"
+            " VALUES (?, ?, ?, ?, ?, 'deliverable')",
+            (order_id, safe_name, Path(file.filename).name[:100], len(content), now),
+        )
+        conn.execute(
+            "UPDATE orders SET status = 'sample_ready', sample_delivered_at = ?, updated_at = ?"
+            " WHERE id = ?", (now, now, order_id),
+        )
+        conn.execute(
+            "INSERT INTO order_events (order_id, status, note, created_at)"
+            " VALUES (?, 'sample_ready', ?, ?)",
+            (order_id, f"成品已上传: {Path(file.filename).name[:100]}", now),
+        )
+        conn.commit()
+        return {"order_id": order_id, "stored_name": safe_name,
+                "original_name": Path(file.filename).name[:100],
+                "size": len(content), "status": "sample_ready",
+                "status_label": ORDER_STATUS_LABEL["sample_ready"],
+                "url": f"/api/orders/{order_id}/deliverables/{safe_name}"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/orders/{order_id}/deliverables/{stored_name}")
+def download_deliverable(order_id: str, stored_name: str, v: str | None = None):
+    """客户下载成品文件: 订单号 + 下单联系方式后四位双重凭证 (2026-12-05 加严).
+    只放行 kind='deliverable' 的文件, 要求文件不许含路径分隔符、必须属于该订单."""
+    if "/" in stored_name or "\\" in stored_name or ".." in stored_name:
+        raise HTTPException(status_code=400, detail="文件名不合法")
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT original_name, size FROM order_files"
+            " WHERE order_id = ? AND stored_name = ? AND kind = 'deliverable'",
+            (order_id, stored_name)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="成品文件不存在")
+        orow = conn.execute("SELECT contact FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if orow is not None:
+            # 校验码取订单联系方式 + 该单全部反馈联系方式的后四位 (2026-12-05 补: 客户可能用另一手机号反馈, 两号都要能下)
+            suffixes = {_contact_suffix(orow["contact"])}
+            for frow in conn.execute(
+                    "SELECT contact FROM order_feedback WHERE order_id = ?", (order_id,)):
+                suffixes.add(_contact_suffix(frow["contact"]))
+            suffixes.discard("")
+            if suffixes:
+                got = (v or "").strip().lower()
+                if not got or got not in {s.lower() for s in suffixes}:
+                    raise HTTPException(status_code=403, detail="校验码不对, 请输入下单时留的联系方式后四位")
+        path = ORDER_UPLOAD_DIR / stored_name
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="成品文件不存在")
+        return FileResponse(path, filename=row["original_name"],
+                            media_type="application/octet-stream")
     finally:
         conn.close()
 
@@ -1117,19 +1289,187 @@ async def submit_feedback(order_id: str, request: Request):
         conn.close()
 
 
+# ---------- 付款密钥 (2026-12-05 微信自动卖密钥) ----------
+# 密钥按单现生成、金额与应付分毫不差: 客户在微信上按应付金额付款 (备注订单号),
+# 拿到密钥后在订单页兑换, 兑换成功即把定金/尾款标已付。金额必须精确相等, 无容差。
+_KEY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # 去掉 0/O/1/I/L, 防看错
+
+
+def _gen_payment_key() -> str:
+    groups = ["".join(secrets.choice(_KEY_ALPHABET) for _ in range(4)) for _ in range(4)]
+    return "KEY-" + "-".join(groups)
+
+
+def _outstanding_due(row):
+    """返回当前待付的 (kind, amount_cents): 定金优先, 定金已付再看尾款; 无待付返回 None."""
+    if not row["deposit_paid_at"] and row["deposit_amount"] > 0:
+        return ("deposit", row["deposit_amount"])
+    if not row["final_paid_at"] and row["balance_amount"] > 0:
+        return ("balance", row["balance_amount"])
+    return None
+
+
+@app.post("/api/admin/orders/{order_id}/key", status_code=201)
+async def admin_create_payment_key(order_id: str, request: Request,
+                                   x_admin_token: str | None = Header(default=None)):
+    """管理员按单生成付款密钥 (微信卖密钥用): 金额取该单定金/尾款的精确应付额.
+    同一 (订单, 定金/尾款) 同一时间只留一把未用密钥, 已有就直接返回那把, 不重复生成.
+    金额为 0 (免费单) 或该笔已付清时返回 400."""
+    require_admin(request, x_admin_token)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    kind = (body.get("kind") or "deposit").strip()
+    if kind not in ("deposit", "balance"):
+        raise HTTPException(status_code=400, detail="kind 须为 deposit 或 balance")
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT id, status, deposit_amount, balance_amount, deposit_paid_at, final_paid_at"
+            " FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="订单不存在")
+        if row["status"] in ("done", "rejected"):
+            raise HTTPException(status_code=400, detail="订单已结束, 不能再生成密钥")
+        if kind == "deposit":
+            if row["deposit_paid_at"]:
+                raise HTTPException(status_code=400, detail="定金已付清, 无需生成密钥")
+            amount = row["deposit_amount"]
+        else:
+            if row["final_paid_at"]:
+                raise HTTPException(status_code=400, detail="尾款已付清, 无需生成密钥")
+            amount = row["balance_amount"]
+        if amount <= 0:
+            raise HTTPException(status_code=400, detail="该笔款项金额为 0, 无需付款")
+        ex = conn.execute(
+            "SELECT key FROM payment_keys WHERE order_id = ? AND kind = ? AND status = 'unused'"
+            " ORDER BY id ASC LIMIT 1", (order_id, kind)).fetchone()
+        if ex is not None:
+            return {"key": ex["key"], "amount_cents": amount, "order_id": order_id,
+                    "kind": kind, "reused": True}
+        for _ in range(10):
+            key = _gen_payment_key()
+            try:
+                conn.execute(
+                    "INSERT INTO payment_keys (key, order_id, amount_cents, kind, status, created_at)"
+                    " VALUES (?, ?, ?, ?, 'unused', ?)",
+                    (key, order_id, amount, kind, now))
+                conn.commit()
+                return {"key": key, "amount_cents": amount, "order_id": order_id,
+                        "kind": kind, "reused": False}
+            except sqlite3.IntegrityError:
+                continue
+        raise HTTPException(status_code=500, detail="密钥生成失败, 请重试")
+    finally:
+        conn.close()
+
+
+@app.get("/api/admin/orders/{order_id}/keys")
+def admin_list_payment_keys(order_id: str, request: Request,
+                            x_admin_token: str | None = Header(default=None)):
+    """管理员查看某单的全部密钥 (发给客户用)."""
+    require_admin(request, x_admin_token)
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="订单不存在")
+        rows = conn.execute(
+            "SELECT key, amount_cents, kind, status, created_at, used_at"
+            " FROM payment_keys WHERE order_id = ? ORDER BY id ASC",
+            (order_id,)).fetchall()
+        return {"order_id": order_id, "keys": [
+            {"key": r["key"], "amount_cents": r["amount_cents"], "kind": r["kind"],
+             "status": r["status"], "created_at": r["created_at"], "used_at": r["used_at"]}
+            for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/orders/{order_id}/redeem")
+async def redeem_payment_key(order_id: str, request: Request):
+    """客户用密钥兑换付款 (公开接口, 不用登录, 密钥本身就是凭证).
+    校验: 密钥存在、未用过、属于该订单、种类与当前待付款项一致、金额与应付分毫不差.
+    成功后按现有付款流转标已付: 定金 -> deposit_paid (打 deposit_paid_at),
+    尾款 -> balance_paid (打 final_paid_at), 并记一条 order_events."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="请求体需为 JSON")
+    key = (body.get("key") or "").strip().upper()
+    if not key:
+        raise HTTPException(status_code=400, detail="请输入密钥")
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        krow = conn.execute(
+            "SELECT key, order_id, amount_cents, kind, status FROM payment_keys"
+            " WHERE key = ?", (key,)).fetchone()
+        if krow is None:
+            raise HTTPException(status_code=400, detail="密钥不存在, 请核对后重试")
+        if krow["order_id"] != order_id:
+            raise HTTPException(status_code=400, detail="该密钥不属于此订单")
+        if krow["status"] != "unused":
+            raise HTTPException(status_code=400, detail="该密钥已使用或已作废")
+        orow = conn.execute(
+            "SELECT id, status, deposit_amount, balance_amount, deposit_paid_at, final_paid_at"
+            " FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if orow is None:
+            raise HTTPException(status_code=404, detail="订单不存在")
+        if orow["status"] in ("done", "rejected"):
+            raise HTTPException(status_code=400, detail="订单已结束, 无法兑换")
+        due = _outstanding_due(orow)
+        if due is None:
+            raise HTTPException(status_code=400, detail="该订单当前无待付款项")
+        due_kind, due_amount = due
+        kind_label = {"deposit": "定金", "balance": "尾款"}[due_kind]
+        if krow["kind"] != due_kind:
+            raise HTTPException(
+                status_code=400,
+                detail=f"该密钥用于{'定金' if krow['kind'] == 'deposit' else '尾款'},"
+                       f"当前待付的是{kind_label}, 请用对应的密钥")
+        if krow["amount_cents"] != due_amount:
+            raise HTTPException(status_code=400, detail="密钥金额与应付金额不符, 无法兑换")
+        conn.execute(
+            "UPDATE payment_keys SET status = 'used', used_at = ?, used_by_order = ?"
+            " WHERE key = ?", (now, order_id, key))
+        if due_kind == "deposit":
+            new_status = "deposit_paid"
+            conn.execute(
+                "UPDATE orders SET status = ?, deposit_paid_at = ?, updated_at = ? WHERE id = ?",
+                (new_status, now, now, order_id))
+        else:
+            new_status = "balance_paid"
+            conn.execute(
+                "UPDATE orders SET status = ?, final_paid_at = ?, updated_at = ? WHERE id = ?",
+                (new_status, now, now, order_id))
+        conn.execute(
+            "INSERT INTO order_events (order_id, status, note, created_at) VALUES (?, ?, ?, ?)",
+            (order_id, new_status, f"密钥兑换已付{kind_label} ¥{due_amount / 100:.2f}", now))
+        conn.commit()
+        return {"status": "ok", "kind": due_kind, "amount_cents": due_amount,
+                "order_status": new_status,
+                "status_label": ORDER_STATUS_LABEL.get(new_status, new_status)}
+    finally:
+        conn.close()
+
+
 # ---------- 管理后台 (只认 X-Admin-Token) ----------
 def _user_public(row):
     return {"id": row["id"], "username": row["username"], "email": row["email"],
             "is_verified": bool(row["is_verified"]), "is_banned": bool(row["is_banned"]),
+            "is_admin": bool(row["is_admin"]) if "is_admin" in row.keys() else False,
             "register_ip": row["register_ip"], "register_xff": row["register_xff"],
             "last_login_ip": row["last_login_ip"], "last_login_xff": row["last_login_xff"],
             "last_login_at": row["last_login_at"], "created_at": row["created_at"]}
 
 
 @app.get("/api/admin/users")
-def admin_users(search: str | None = None, limit: int = 50,
+def admin_users(request: Request, search: str | None = None, limit: int = 50,
                 x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     limit = max(1, min(limit, 200))
     conn = get_conn()
     try:
@@ -1161,14 +1501,14 @@ def admin_users(search: str | None = None, limit: int = 50,
 
 
 @app.get("/api/admin/orders")
-def admin_orders(status: str | None = None, since: int | None = None, limit: int = 50,
+def admin_orders(request: Request, status: str | None = None, since: int | None = None, limit: int = 50,
                  x_admin_token: str | None = Header(default=None)):
     """管理后台订单列表 (新单巡查用): 按创建时间倒序; status 过滤状态, since 只返回 created_at 大于该时间戳的单."""
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     limit = max(1, min(limit, 200))
     conn = get_conn()
     try:
-        q = "SELECT id, subject, type, service_type, tier, software_version, school, total_amount, deposit_amount, balance_amount, deposit_paid_at, final_paid_at, sample_delivered_at, collision_note, requirements, deadline, contact, notes, status, revision_count, price_note, created_at, updated_at FROM orders"
+        q = "SELECT id, subject, type, service_type, tier, software_version, school, total_amount, deposit_amount, balance_amount, deposit_paid_at, final_paid_at, sample_delivered_at, collision_note, requirements, deadline, contact, notes, status, revision_count, price_note, created_at, updated_at, words, pages, (SELECT COUNT(*) FROM order_files WHERE order_id = orders.id) AS file_count, (SELECT original_name FROM order_files WHERE order_id = orders.id ORDER BY id ASC LIMIT 1) AS file_name FROM orders"
         conds = []
         args: list = []
         if status:
@@ -1198,7 +1538,11 @@ def admin_orders(status: str | None = None, since: int | None = None, limit: int
                  "contact": r["contact"], "notes": r["notes"], "status": r["status"],
                  "status_label": ORDER_STATUS_LABEL.get(r["status"], r["status"]),
                  "revision_count": r["revision_count"], "price_note": r["price_note"],
-                 "created_at": r["created_at"], "updated_at": r["updated_at"]}
+                 "created_at": r["created_at"], "updated_at": r["updated_at"],
+                 "words": r["words"] if "words" in r.keys() else 0,
+                 "pages": r["pages"] if "pages" in r.keys() else 0,
+                 "file_count": r["file_count"] if "file_count" in r.keys() else 0,
+                 "file_name": r["file_name"] if "file_name" in r.keys() else None}
                 for r in rows]
     finally:
         conn.close()
@@ -1209,28 +1553,46 @@ async def admin_update_order(order_id: str, request: Request,
                              x_admin_token: str | None = Header(default=None)):
     """管理后台改订单状态与金额 (报价/定金/尾款流转用): 只认 X-Admin-Token.
     金额单位为分; status 必须在 ORDER_STATUSES 内; 改动记一条 order_events,
-    客户查进度时能看到状态变化 (note 由管理员写, 别写内部信息)."""
-    require_admin(x_admin_token)
+    客户查进度时能看到状态变化 (note 由管理员写, 别写内部信息).
+    不带 status 只带 note 时为纯备注: 只记一条事件, 不改状态、不打时间戳
+    (供付款监听发密钥备注用, 避免备注回写把已付状态打回去)."""
+    require_admin(request, x_admin_token)
     try:
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="请求体需为 JSON")
     status = (body.get("status") or "").strip()
-    if status not in ORDER_STATUSES:
-        raise HTTPException(status_code=400, detail="状态不合法")
+    note = (body.get("note") or "").strip()[:200]
     total = body.get("total_amount")
     deposit = body.get("deposit_amount")
     balance = body.get("balance_amount")
     for _v in (total, deposit, balance):
         if _v is not None and (not isinstance(_v, int) or _v < 0):
             raise HTTPException(status_code=400, detail="金额需为大于等于 0 的整数 (单位: 分)")
-    note = (body.get("note") or "").strip()[:200]
     now = int(time.time())
     conn = get_conn()
     try:
-        row = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+        row = conn.execute("SELECT id, status FROM orders WHERE id = ?", (order_id,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="订单不存在")
+        if not status:
+            # Note-only post: add a timeline event WITHOUT touching the order
+            # status or any paid timestamp. The payment monitor uses this so
+            # a key note can never regress the order (e.g. a customer
+            # redeeming between the monitor's status read and its note post
+            # used to flip a paid order back to pending).
+            if not note:
+                raise HTTPException(status_code=400, detail="只发备注时 note 不能为空")
+            conn.execute(
+                "INSERT INTO order_events (order_id, status, note, created_at) VALUES (?, ?, ?, ?)",
+                (order_id, row["status"], note, now),
+            )
+            conn.commit()
+            return {"order_id": order_id, "status": row["status"],
+                    "status_label": ORDER_STATUS_LABEL.get(row["status"], row["status"]),
+                    "note_only": True}
+        if status not in ORDER_STATUSES:
+            raise HTTPException(status_code=400, detail="状态不合法")
         _sets = ["status = ?", "updated_at = ?"]
         _args: list = [status, now]
         # 状态流转自动打时间戳 (后端改动清单第 3 项): 定金到账/尾款到账/小样交付
@@ -1266,10 +1628,10 @@ async def admin_update_order(order_id: str, request: Request,
 
 
 @app.get("/api/admin/feedback")
-def admin_feedback(status: str | None = None, limit: int = 50,
+def admin_feedback(request: Request, status: str | None = None, limit: int = 50,
                    x_admin_token: str | None = Header(default=None)):
     """管理后台反馈列表 (客服/售后): 按创建时间倒序; status 过滤 open/handling/resolved."""
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     limit = max(1, min(limit, 200))
     conn = get_conn()
     try:
@@ -1296,7 +1658,7 @@ async def admin_resolve_feedback(feedback_id: int, request: Request,
                                  x_admin_token: str | None = Header(default=None)):
     """管理后台处理反馈: 改状态 (handling/resolved) + 写处理记录.
     处理记录只在管理后台可见; 实际答复走客户留的联系方式 (微信/邮箱) 回过去。"""
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     try:
         body = await request.json()
     except Exception:
@@ -1323,8 +1685,8 @@ async def admin_resolve_feedback(feedback_id: int, request: Request,
 
 
 @app.get("/api/admin/users/{user_id}")
-def admin_user_detail(user_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def admin_user_detail(user_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -1355,8 +1717,8 @@ def admin_user_detail(user_id: int, x_admin_token: str | None = Header(default=N
 
 
 @app.post("/api/admin/users/{user_id}/ban")
-def admin_ban(user_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def admin_ban(user_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         cur = conn.execute("UPDATE users SET is_banned = 1 WHERE id = ?", (user_id,))
@@ -1370,8 +1732,8 @@ def admin_ban(user_id: int, x_admin_token: str | None = Header(default=None)):
 
 
 @app.post("/api/admin/users/{user_id}/unban")
-def admin_unban(user_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def admin_unban(user_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         cur = conn.execute("UPDATE users SET is_banned = 0 WHERE id = ?", (user_id,))
@@ -1384,8 +1746,8 @@ def admin_unban(user_id: int, x_admin_token: str | None = Header(default=None)):
 
 
 @app.post("/api/admin/users/{user_id}/verify")
-def admin_verify_user(user_id: int, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def admin_verify_user(user_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     conn = get_conn()
     try:
         cur = conn.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user_id,))
@@ -1398,8 +1760,8 @@ def admin_verify_user(user_id: int, x_admin_token: str | None = Header(default=N
 
 
 @app.get("/api/admin/by-ip")
-def admin_by_ip(ip: str, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def admin_by_ip(ip: str, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     if not ip or len(ip) > 45:
         raise HTTPException(status_code=400, detail="IP 不合法")
     conn = get_conn()
@@ -1439,10 +1801,10 @@ def admin_by_ip(ip: str, x_admin_token: str | None = Header(default=None)):
 
 
 @app.get("/api/admin/access-logs")
-def admin_access_logs(ip: str | None = None, user_id: int | None = None,
+def admin_access_logs(request: Request, ip: str | None = None, user_id: int | None = None,
                       ua: str | None = None, ai_only: int = 0, limit: int = 100,
                       x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     limit = max(1, min(limit, 200))
     where, params = [], []
     if ip:
@@ -1471,9 +1833,9 @@ def admin_access_logs(ip: str | None = None, user_id: int | None = None,
 
 
 @app.get("/api/admin/crawler-logs")
-def admin_crawler_logs(limit: int = 100,
+def admin_crawler_logs(request: Request, limit: int = 100,
                        x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     limit = max(1, min(limit, 200))
     conn = get_conn()
     try:

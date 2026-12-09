@@ -14,12 +14,12 @@
     <p class="subtitle">免费云服务器 · 免费 AI · 免费工具 · 实测分享</p>
     <nav aria-label="主导航">
       <button data-tab="home" class="active">首页</button>
+      <a href="/orders.html">作业接单</a>
       <button data-tab="servers">免费云服务器</button>
       <button data-tab="models">免费AI模型</button>
       <button data-tab="tools">免费工具</button>
       <button data-tab="tutorials">教程</button>
       <button data-tab="forum">论坛</button>
-      <a href="/orders.html">作业接单</a>
     </nav>
     <div class="auth-bar" id="auth-bar">
       <span id="auth-status" class="muted-light">未登录</span>
@@ -29,10 +29,11 @@
       </span>
       <span id="auth-logged-in" hidden>
         <span id="auth-username"></span>
+        <a href="/admin.html" id="btn-admin" class="auth-btn" hidden>管理后台</a>
         <button class="auth-btn" id="btn-logout" type="button">退出</button>
       </span>
-      <!-- 改动(2026-12-02, 管理入口隐藏): 原来的"管理后台"按钮已去掉, 前台不再有任何管理入口。
-           管理走单独的不公开路径(路径由小黑定, 不写进公开页面、源码注释和文档), 管理功能本身在后端保留。 -->
+      <!-- 管理入口 (2026-12-05 账号化): "管理后台"链接只在管理员登录时显示 (app.js 按 is_admin 控制);
+           非管理员/未登录看不到入口, 且 admin.html 与管理接口本身都以后端 is_admin 鉴权, 猜到地址也进不去。 -->
     </div>
   </div>
 </header>
@@ -45,12 +46,12 @@
     <div id="featured" class="grid"><p class="muted">加载中……</p></div>
     <h2>板块入口</h2>
     <div class="entry-links">
+      <a href="/orders.html" class="featured"><strong>作业接单</strong><span>课后作业辅导讲解、代码调试、PPT 制作、CAD 画图，论文代写带免责声明，¥20 起</span></a>
       <a href="#" data-goto="servers"><strong>免费云服务器</strong><span>免费 VPS / 容器 / 算力 / Shell, 含名额与审核状态</span></a>
       <a href="#" data-goto="models"><strong>免费AI模型</strong><span>在用与已下架分组, 只列实测过的免费模型</span></a>
       <a href="#" data-goto="tools"><strong>免费工具</strong><span>建站、爬取、剪辑、办公等免费工具</span></a>
       <a href="#" data-goto="tutorials"><strong>教程</strong><span>一步一步的操作指南, 配 B站视频</span></a>
       <a href="#" data-goto="forum"><strong>论坛</strong><span>新人必看、求助问答、资源分享</span></a>
-      <a href="/orders.html"><strong>作业接单</strong><span>课后作业辅导讲解、代码调试、PPT 制作、CAD 画图，论文代写带免责声明，¥30 起</span></a>
     </div>
   </section>
 
@@ -178,8 +179,8 @@
 
 <footer>
   <div class="footer-inner">
+    <p><a href="/">首页</a> · <a href="/orders.html">作业接单</a></p>
     <p>内容来自站长实测; 免费信息会变, 以官网为准; 每条资源都标明更新时间。</p>
-    <p>迁移说明: 整个站点是静态文件 + 一个 SQLite 文件, 拷走 web/、data/、forum.db 就能换机器接着跑, 详见 README.md。</p>
   </div>
 </footer>
 <script src="/app.js"></script>

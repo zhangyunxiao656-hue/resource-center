@@ -169,7 +169,7 @@
     var picks = (servers || []).filter(function (s) { return s.status === '可用'; }).slice(0, 4);
     if (!picks.length) picks = (servers || []).slice(0, 4);
     if (!picks.length) { emptyMsg(box, '暂无推荐, 数据文件尚未放入 /data/。'); return; }
-    picks.forEach(function (s) { box.appendChild(serverCard(s)); });
+    picks.forEach(function (s) { var c = serverCard(s); c.classList.add('featured-card'); box.appendChild(c); });
   }
 
   /* ---------- 免费云服务器 ---------- */
@@ -355,6 +355,8 @@
     document.getElementById('auth-logged-in').hidden = !loggedIn;
     document.getElementById('auth-status').textContent = loggedIn ? '已登录: ' + u.username : '未登录';
     document.getElementById('auth-username').textContent = loggedIn ? u.username : '';
+    var adminBtn = document.getElementById('btn-admin');
+    if (adminBtn) adminBtn.hidden = !(loggedIn && u.is_admin);
     var hint1 = document.getElementById('new-login-hint');
     var hint2 = document.getElementById('reply-login-hint');
     if (hint1) hint1.hidden = loggedIn;
@@ -422,7 +424,7 @@
     }).then(function (j) {
       try {
         localStorage.setItem('rp_token', j.token);
-        localStorage.setItem('rp_user', JSON.stringify({ username: j.username }));
+        localStorage.setItem('rp_user', JSON.stringify({ username: j.username, is_admin: !!j.is_admin }));
       } catch (e) {}
       document.getElementById('auth-forms').hidden = true;
       refreshAuthUI();
@@ -471,7 +473,7 @@
   // 启动时校验存量会话, 失效就清掉 (不阻塞页面)
   if (getToken()) {
     apiFetch('/api/auth/me').then(function (u) {
-      try { localStorage.setItem('rp_user', JSON.stringify({ username: u.username })); } catch (e) {}
+      try { localStorage.setItem('rp_user', JSON.stringify({ username: u.username, is_admin: !!u.is_admin })); } catch (e) {}
       refreshAuthUI();
     }).catch(function () {
       try { localStorage.removeItem('rp_token'); localStorage.removeItem('rp_user'); } catch (e) {}
