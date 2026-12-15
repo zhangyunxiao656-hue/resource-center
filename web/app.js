@@ -162,12 +162,15 @@
     return card;
   }
 
-  /* ---------- 首页: 站长推荐 (置顶 3-4 条) ---------- */
+  /* ---------- 首页: 站长推荐 (手动置顶, 2026-12-09 第 2 轮: 不再自动取前 4 个"可用";
+     置顶名单按名精确匹配, 数据里缺失就跳过, 不自动补位) ---------- */
+  var FEATURED_PINS = ['腾讯云轻量应用服务器', 'Railway', 'HelioHost Johnny', '飞桨 AI Studio'];
   function loadFeatured(servers) {
     var box = document.getElementById('featured');
     box.textContent = '';
-    var picks = (servers || []).filter(function (s) { return s.status === '可用'; }).slice(0, 4);
-    if (!picks.length) picks = (servers || []).slice(0, 4);
+    var byName = {};
+    (servers || []).forEach(function (s) { if (s.name) byName[s.name] = s; });
+    var picks = FEATURED_PINS.map(function (n) { return byName[n]; }).filter(function (s) { return !!s; });
     if (!picks.length) { emptyMsg(box, '暂无推荐, 数据文件尚未放入 /data/。'); return; }
     picks.forEach(function (s) { var c = serverCard(s); c.classList.add('featured-card'); box.appendChild(c); });
   }

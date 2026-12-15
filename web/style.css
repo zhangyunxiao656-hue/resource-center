@@ -161,3 +161,32 @@ pre.admin-pre { background: #f3f4f6; border: 1px solid var(--line); border-radiu
 .deliverables-list { list-style: none; margin: 8px 0; padding: 0; }
 .deliverables-list li { padding: 6px 0; border-top: 1px solid var(--line); }
 footer .footer-inner a { color: var(--muted); }
+
+/* 第 2 轮优化 (2026-12-09): 推荐位"推荐"角标、卡片长链接不断行、幽灵按钮悬停、平滑滚动 */
+html { scroll-behavior: smooth; }
+.card { overflow-wrap: break-word; }
+.grid .card.featured-card h3::after {
+  content: "推荐"; display: inline-block; margin-left: 8px; padding: 1px 8px;
+  border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: var(--green-bg); color: var(--green); vertical-align: middle;
+}
+button.ghost:hover { border-color: var(--accent); color: var(--accent-dark); }
+
+/* 2026-12-14 首页重做: 免费周横幅/首屏/格式网格/流程 */
+.free-week-banner{background:#c0392b;color:#fff;text-align:center;padding:12px 16px;font-weight:700;font-size:15px}
+.free-week-banner a{color:#fff;text-decoration:underline}
+.hero{background:linear-gradient(135deg,#111827,#1d4ed8);color:#fff;border-radius:14px;padding:28px 24px;margin-bottom:18px}
+.hero h2{font-size:30px;line-height:1.25;margin:6px 0 10px}
+.hero-kicker{color:#bfdbfe;font-weight:700;margin:0}
+.hero-lead{font-size:16px;max-width:760px}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+.cta-big{display:inline-block;background:#c0392b;color:#fff;padding:14px 34px;border-radius:8px;font-size:18px;font-weight:800;text-decoration:none}
+.cta-big:hover{background:#a93226;color:#fff;text-decoration:none}
+.cta-ghost{display:inline-block;border:1px solid #93c5fd;color:#fff;padding:13px 24px;border-radius:8px;font-weight:700}
+.cta-ghost:hover{text-decoration:none;border-color:#fff}
+.hero-points{display:flex;gap:8px 22px;flex-wrap:wrap;margin:8px 0 0;padding-left:18px;color:#dbeafe;font-size:14px}
+.free-week{border:2px solid #c0392b;background:#fff5f5;margin-bottom:18px}
+.format-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0 20px}
+.format-grid .card strong{font-size:17px;color:var(--accent-dark)}
+.steps{font-size:15px;line-height:1.9;padding-left:22px}
+@media(max-width:640px){.hero{padding:22px 16px}.hero h2{font-size:24px}.cta-big{width:100%;text-align:center}}

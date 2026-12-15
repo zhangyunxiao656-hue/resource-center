@@ -319,6 +319,8 @@ def init_db():
         _add_column(conn, "orders", "software_version TEXT NOT NULL DEFAULT ''")
         # 老库升级: 订单表补服务档位列 (2026-12-03 低中高端: 经济/标准/尊享)
         _add_column(conn, "orders", "tier TEXT NOT NULL DEFAULT '标准版'")
+        # 老库升级: 订单表补交付格式列 (2026-12-14 下单先问格式)
+        _add_column(conn, "orders", "delivery_format TEXT NOT NULL DEFAULT ''")
         # 老库升级: 订单表补学校/金额/防撞列 (2026-12-03 整改: 付款状态断链、定金比例、
         # 同校同题防撞、一单一卖; 金额单位为分)
         _add_column(conn, "orders", "school TEXT NOT NULL DEFAULT ''")
@@ -984,6 +986,7 @@ async def create_order(
     subject: str = Form(...),
     type: str = Form(...),
     service_type: str = Form(default="课程作业"),
+    delivery_format: str = Form(default=""),
     tier: str = Form(default="标准版"),
     software_version: str = Form(default=""),
     school: str = Form(default=""),
@@ -1000,6 +1003,9 @@ async def create_order(
         raise HTTPException(status_code=429, detail="下单太频繁, 请 1 小时后再试")
     subject = (subject or "").strip()
     service_type = (service_type or "课程作业").strip()
+    delivery_format = (delivery_format or "").strip()[:30]
+    if delivery_format not in ("Word", "PPT", "Excel", "PDF", "手写拍照", "代码", "CAD图纸", "设计图", "其他"):
+        raise HTTPException(status_code=400, detail="请先选择交付格式")
     tier = (tier or "标准版").strip()
     software_version = (software_version or "").strip()[:100]
     school = (school or "").strip()[:50]
@@ -1082,12 +1088,12 @@ async def create_order(
         conn.execute(
             "INSERT INTO orders (id, subject, type, service_type, tier, software_version,"
             " school, total_amount, deposit_amount, balance_amount, collision_note,"
-            " requirements, deadline, contact,"
+            " requirements, deadline, contact, delivery_format,"
             " notes, status, revision_count, price_note, ip, xff, created_at, updated_at,"
             " words, pages)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?, ?, ?, 'pending_clarify', 0, '', ?, ?, ?, ?, ?, ?)",
             (oid, subject, type, service_type, tier, software_version, school, collision_note,
-             requirements, deadline, contact, notes, remote, xff, now, now, words, pages),
+             requirements, deadline, contact, delivery_format, notes, remote, xff, now, now, words, pages),
         )
         if content:
             conn.execute(

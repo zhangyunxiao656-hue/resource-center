@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>作业接单 - 免费资源中心</title>
-<meta name="description" content="作业接单: 大学里的作业都能接, 辅导讲解、辅助学习。先问清要求再报价, ¥20 起。考试、测试、替考不接。">
+<title>下单 | 作业辅导免费周 · 先选交付格式</title>
+<meta name="description" content="作业辅导下单：2026年12月14日至20日免费周。先选交付格式（Word/PPT/Excel/PDF/手写拍照/代码/CAD/设计图），写清科目、要求、截止时间并留联系方式，客服确认后再开工。">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body><div class="free-week-banner">免费周：2026年12月14日—12月20日 · 下单先选交付格式，未确认不开工</div>
 <header>
   <div class="header-inner">
-    <h1>免费资源中心</h1>
-    <p class="subtitle">免费云服务器 · 免费 AI · 免费工具 · 实测分享</p>
+    <h1>作业辅导接单</h1>
+    <p class="subtitle">免费周下单 · 先选格式 · 问清要求再开工</p>
     <nav aria-label="主导航">
       <a href="/">首页</a>
       <a href="/orders.html" class="active">作业接单</a>
@@ -20,9 +20,9 @@
 </header>
 
 <main>
-  <h2>作业接单</h2>
-  <p><a class="cta-order" href="#order-form">立即下单，¥20 起</a></p>
-  <div class="notice">辅导讲解、辅助学习，不是代写交差。大学里的作业都能接，考试作弊类的和说不清要求的单不接。提交后请记好订单号，用订单号查进度。</div>
+  <h2>下单：先选格式，再写题目</h2>
+  <p><a class="cta-order" href="#order-form">免费周下单</a></p>
+  <div class="notice"><strong>您需要什么格式的？</strong>Word / PPT / Excel / PDF / 手写拍照 / 代码 / CAD 图纸 / 设计图，请在表单里先选好。未确认格式不开工。辅导讲解、润色排版、调试答疑；考试、测试、替考不接。提交后记好订单号，凭订单号查进度。</div>
 
   <div class="card">
     <h3>缴费流程</h3>
@@ -90,6 +90,20 @@
     <p class="muted">第一步：作业信息</p>
     <label for="f-subject">科目 *</label>
     <input id="f-subject" name="subject" type="text" required minlength="2" maxlength="50" placeholder="例如: Python 程序设计、高等数学、大学英语">
+    <label for="f-delivery-format">交付格式 *（您需要什么格式的？）</label>
+    <select id="f-delivery-format" name="delivery_format" required>
+      <option value="">请选择交付格式</option>
+      <option value="Word">Word（论文 / 报告 / 课程作业）</option>
+      <option value="PPT">PPT（汇报 / 答辩）</option>
+      <option value="Excel">Excel（数据表 / 公式 / 图表）</option>
+      <option value="PDF">PDF（定稿提交版）</option>
+      <option value="手写拍照">手写拍照</option>
+      <option value="代码">代码（源代码 + 运行说明）</option>
+      <option value="CAD图纸">CAD 图纸（DWG / PDF 出图）</option>
+      <option value="设计图">设计图（PNG / JPG / PSD 等）</option>
+      <option value="其他">其他（在具体要求里写清）</option>
+    </select>
+    <p class="muted">按老师要求选格式。选“其他”或拿不准的，在具体要求里写清，客服确认后再开工。</p>
     <label for="f-type">类型 *</label>
     <select id="f-type" name="type" required>
       <option value="理工">理工</option>
@@ -201,7 +215,7 @@
     <h3>付款</h3>
     <p>订单号：<strong id="pay-order-id"></strong> <button type="button" id="copy-order-id">复制订单号</button></p>
     <p>微信付款：扫下方收款码支付定金 / 尾款，付款时<strong style="font-size:1.3em">备注订单号</strong>。</p>
-    <p><img src="wechat-pay-qr.jpg?v=shop-20261205" alt="微信收款码" style="max-width:240px;width:100%;height:auto;display:block;"></p>
+    <p><img src="wechat-pay-qr.jpg?v=shop-20261205" alt="微信收款码" loading="lazy" style="max-width:240px;width:100%;height:auto;display:block;"></p>
   </div>
 
   <form class="forum-form" id="query-form">
@@ -770,5 +784,5 @@
   updateEstimate();
 })();
 </script>
-</body>
+<p>下单请先确认格式：Word/PPT/Excel/PDF/手写拍照/代码/CAD/设计图，您需要什么格式的？</p></body>
 </html>

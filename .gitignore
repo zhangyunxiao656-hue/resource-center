@@ -12,3 +12,13 @@ forum.db
 !.env.example
 # Local test artifacts
 /tmp/
+# Keys, backups and internal pages — never commit (2026-12-09 audit)
+*.pem
+*.key
+*.agekey
+*.bak*
+.codebase-memory/
+web/control/
+control-internal/
+*personal-backup*
+credentials*
